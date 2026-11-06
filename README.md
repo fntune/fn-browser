@@ -49,12 +49,16 @@ one can bind `:7722`), so use the daemon for several profiles.
 ## Security model
 
 - **MCP-scoped bearer auth**: `127.0.0.1:7722/mcp/*` requires the token the
-  installer generates in `~/.fn-browser/env` (chmod 600), so no other local
-  process can drive your browser. Side-panel routes stay loopback-trusted.
+  installer generates in `~/.fn-browser/env` (chmod 600). That keeps out web
+  pages and other OS users, but any process running as you can read the file.
+  Side-panel routes (`/global-policy`, `/sessions`, `/consents`) take no token,
+  so any local process can change the consent policy or approve most prompts
+  through them.
 - **HITL consent**: destructive tool calls always prompt in the side panel
   unless you explicitly allowlist an origin ("Always allow on <host>") or turn
   on **Full access** in the panel's Defaults, which auto-approves every consent
-  prompt in every session.
+  prompt in every session. To keep a site away from agents entirely, sign in to
+  it in a Chrome profile without the extension.
 - **Stealth CDP hygiene**: never calls `Runtime.enable`, `Console.enable`,
   `Debugger.enable`, or `Page.evaluateOnNewDocument`
   (`packages/browser/scripts/check-stealth.sh` enforces this in CI via the

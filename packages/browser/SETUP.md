@@ -45,7 +45,7 @@ It also generates an MCP bearer token in `~/.fn-browser/env` and prints the exac
 
 ## 4. Register the MCP server with Claude Code
 
-The MCP endpoint requires the bearer token the installer generated (`FN_BROWSER_AUTH_SCOPE=mcp` gates `/mcp/*` so no other local process can drive your browser), so registration must send it — a token-less registration returns 401:
+The MCP endpoint requires the bearer token the installer generated (`FN_BROWSER_AUTH_SCOPE=mcp` gates `/mcp/*`, which keeps out web pages and other OS users), so registration must send it — a token-less registration returns 401:
 
 ```bash
 claude mcp add --transport http --scope user fn-browser http://localhost:7722/mcp/browser \

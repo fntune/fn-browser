@@ -105,9 +105,10 @@ echo "           allowed_origins -> chrome-extension://$EXTENSION_ID/"
 
 # --- MCP bearer token: provision ~/.fn-browser/env on first run ---
 #
-# The token gates the local MCP surface (http://127.0.0.1:7722/mcp/browser) so
-# no other local process can drive the browser. FN_BROWSER_AUTH_SCOPE=mcp keeps
-# the side-panel control routes on loopback trust (the panel holds no secrets).
+# The token gates the local MCP surface (http://127.0.0.1:7722/mcp/browser)
+# against web pages and other OS users; any process running as this user can
+# read it. FN_BROWSER_AUTH_SCOPE=mcp keeps the side-panel control routes on
+# loopback trust (the panel holds no secrets).
 # The host loads this file itself in shim mode; the launchd wrapper sources it.
 
 FN_DIR="$HOME/.fn-browser"
