@@ -1,5 +1,4 @@
 import { Bell, ShieldCheck, Zap } from "lucide-react";
-import type { HitlMode } from "@fn-browser/browser/cdp";
 import type { GlobalPolicy } from "../hooks/use-global-policy.js";
 import { cn } from "../lib/cn.js";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip.js";
@@ -23,9 +22,9 @@ const OPTIONS: Array<{
     icon: ShieldCheck,
   },
   {
-    value: "act",
-    label: "Allow all",
-    hint: "Auto-allow non-destructive writes across every session. Destructive actions still prompt.",
+    value: "full_access",
+    label: "Full access",
+    hint: "Auto-approve every consent prompt in every session, including destructive actions and taking over your open tabs. Nothing asks you first.",
     icon: Zap,
   },
 ];
@@ -52,7 +51,7 @@ export function GlobalPolicyToggle({
                 onClick={() => onChange(opt.value)}
                 aria-pressed={isActive}
                 className={cn(
-                  "inline-flex h-6 items-center gap-1 rounded-sm px-2 text-[11px] font-medium transition-colors",
+                  "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-sm px-1 text-[11px] font-medium transition-colors",
                   isActive
                     ? "bg-[var(--background)] text-[var(--foreground)] shadow-sm"
                     : "text-[var(--muted-foreground)] hover:text-[var(--foreground)]",
@@ -62,25 +61,10 @@ export function GlobalPolicyToggle({
                 {opt.label}
               </button>
             </TooltipTrigger>
-            <TooltipContent side="bottom">{opt.hint}</TooltipContent>
+            <TooltipContent side="bottom" className="max-w-[240px]">{opt.hint}</TooltipContent>
           </Tooltip>
         );
       })}
     </div>
   );
-}
-
-export function globalPolicyBadgeText(value: GlobalPolicy): string | null {
-  if (value === null) return null;
-  if (value === "ask") return "Global: Ask";
-  return "Global: Allow";
-}
-
-// Exported for use in session-row.tsx to indicate per-session dropdown is
-// overridden by the global policy.
-export function effectivePolicyFor(
-  sessionPolicy: HitlMode,
-  globalPolicy: GlobalPolicy,
-): HitlMode {
-  return globalPolicy ?? sessionPolicy;
 }

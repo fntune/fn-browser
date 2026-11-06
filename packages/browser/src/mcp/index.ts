@@ -339,7 +339,7 @@ export function createBrowserMcpServer(options: McpServerOptions): McpServer {
         }
 
         if (name === "adopt_tab") {
-          // Unowned user tab in authenticated mode: always prompt (destructive, localOnly).
+          // Unowned user tab in authenticated mode: prompt even under act (destructive, localOnly).
           const adoptTabId = args.tabId as TabId | undefined;
           const adoptingUnownedUserTab =
             callContext?.authenticated === true &&

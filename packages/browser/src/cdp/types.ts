@@ -8,6 +8,8 @@ export type TabId = number & { readonly __brand: "TabId" };
 export type RunId = string & { readonly __brand: "RunId" };
 
 export type HitlMode = "ask" | "follow_plan" | "act";
+/** Global override: any session mode, or "full_access", which auto-approves every consent prompt. */
+export type GlobalHitlMode = HitlMode | "full_access";
 
 export type ChromeTabGroupColor =
   | "grey"

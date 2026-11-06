@@ -2,7 +2,7 @@
  * In-memory HITL policy: the global override and consent prompts.
  */
 
-import type { HitlMode, SessionId } from "../cdp/types.js";
+import type { GlobalHitlMode, SessionId } from "../cdp/types.js";
 import type { SessionRegistry } from "./session-registry.js";
 import type { TransportBridge } from "./index.js";
 
@@ -16,8 +16,9 @@ export interface RequireConsentArgs {
   sessionId?: SessionId;
   /**
    * Whether the gated action is destructive (application submit, message send,
-   * purchase, post, etc.). Destructive actions ALWAYS prompt — the three-mode
-   * policy only affects non-destructive requests.
+   * purchase, post, etc.). Destructive actions prompt in every mode except the
+   * global "full_access" — the three session modes only affect non-destructive
+   * requests.
    */
   destructive?: boolean;
   /**
@@ -30,7 +31,8 @@ export interface RequireConsentArgs {
   /**
    * This decision must be made by the LOCAL user at the keyboard — a remote
    * operator must NOT be able to resolve it through the daemon `/consents`
-   * route. Used for handing over an unowned user tab (adopt_tab).
+   * route. Used for handing over an unowned user tab (adopt_tab). Global
+   * "full_access" still skips it, but only the local user can turn that on.
    */
   localOnly?: boolean;
   /** Cancels a pending prompt when the owning request deadline elapses. */
@@ -40,30 +42,33 @@ export interface RequireConsentArgs {
 const DEFAULT_CONSENT_TIMEOUT_MS = 10 * 60 * 1000;
 
 export class PolicyStore {
-  private globalPolicy: HitlMode | null = null;
+  private globalPolicy: GlobalHitlMode | null = null;
 
   constructor(private readonly sessionRegistry?: SessionRegistry) {}
 
   /**
-   * Global HITL override. Destructive actions still prompt when set.
+   * Global HITL override. Destructive actions still prompt when set, except
+   * under "full_access", which skips every prompt.
    */
-  setGlobalPolicy(policy: HitlMode | null): void {
+  setGlobalPolicy(policy: GlobalHitlMode | null): void {
     this.globalPolicy = policy;
   }
 
-  getGlobalPolicy(): HitlMode | null {
+  getGlobalPolicy(): GlobalHitlMode | null {
     return this.globalPolicy;
   }
 
   async requireConsent(
     args: RequireConsentArgs,
   ): Promise<{ choice: string; at: string }> {
-    // Non-destructive: act/follow_plan auto-allow; destructive always prompts.
-    if (!args.destructive) {
-      const effective = this.resolveEffectivePolicy(args.sessionId);
-      if (effective === "act" || effective === "follow_plan") {
-        return { choice: "allow", at: new Date().toISOString() };
-      }
+    const effective = this.resolveEffectivePolicy(args.sessionId);
+    // Full access skips every prompt. Otherwise act/follow_plan auto-allow
+    // non-destructive requests and destructive always prompts.
+    if (
+      effective === "full_access" ||
+      (!args.destructive && (effective === "act" || effective === "follow_plan"))
+    ) {
+      return { choice: "allow", at: new Date().toISOString() };
     }
 
     const timeoutMs = args.timeoutMs ?? DEFAULT_CONSENT_TIMEOUT_MS;
@@ -103,7 +108,7 @@ export class PolicyStore {
   /**
    * Effective policy: global override → session policy → "ask".
    */
-  private resolveEffectivePolicy(sessionId?: SessionId): HitlMode {
+  private resolveEffectivePolicy(sessionId?: SessionId): GlobalHitlMode {
     if (this.globalPolicy !== null) return this.globalPolicy;
     if (sessionId && this.sessionRegistry) {
       const session = this.sessionRegistry.get(sessionId);

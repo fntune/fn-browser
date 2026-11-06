@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { createBrowserMcpServer, PolicyStore, SessionRegistry } from "@fn-browser/browser/mcp";
 import type { TransportBridge, ToolResult } from "@fn-browser/browser/mcp";
 import type { SessionId } from "@fn-browser/browser/cdp";
+import { TIER_CAPABILITIES, type AppEnv } from "../auth/capabilities.js";
 import { createSessionsRouter } from "../routes/sessions.js";
 import {
   createGlobalPolicyRouter,
@@ -170,6 +171,56 @@ describe("/global-policy", () => {
     });
     expect(res.status).toBe(400);
   });
+
+  it("POST full_access from the local panel sets the policy", async () => {
+    const { app, server } = await buildApp();
+    const res = await app.request("/global-policy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ policy: "full_access" }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ policy: "full_access" });
+    expect(server.policy.getGlobalPolicy()).toBe("full_access");
+  });
+
+  it("a remote operator can't turn full_access on, even as admin, but can turn it off", async () => {
+    const { server } = await buildApp();
+    const app = new Hono<AppEnv>();
+    app.use("*", (c, next) => {
+      c.set("principal", { id: "ops", tier: "admin", capabilities: TIER_CAPABILITIES.admin });
+      return next();
+    });
+    app.route("/global-policy", createGlobalPolicyRouter(server));
+    const post = (policy: string | null) =>
+      app.request("/global-policy", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ policy }),
+      });
+
+    const refused = await post("full_access");
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { error: string }).error).toBe("local_only");
+    expect(server.policy.getGlobalPolicy()).toBeNull();
+
+    server.policy.setGlobalPolicy("full_access");
+    expect((await post(null)).status).toBe(200);
+    expect(server.policy.getGlobalPolicy()).toBeNull();
+  });
+
+  it("POST /sessions/:id/policy refuses full_access (global only)", async () => {
+    const { app, server } = await buildApp();
+    const start = await server.callTool("start", { name: "s" });
+    if (!start.ok) throw new Error("start failed");
+    const { sessionId } = start.result as { sessionId: SessionId };
+    const res = await app.request(`/sessions/${sessionId}/policy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ policy: "full_access" }),
+    });
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("applyGlobalPolicyFromEnv", () => {
@@ -178,6 +229,13 @@ describe("applyGlobalPolicyFromEnv", () => {
     const outcome = applyGlobalPolicyFromEnv(server, { FN_BROWSER_GLOBAL_POLICY: "act" });
     expect(outcome).toEqual({ applied: "act" });
     expect(server.policy.getGlobalPolicy()).toBe("act");
+  });
+
+  it("accepts full_access for unattended runs", async () => {
+    const { server } = await buildApp();
+    const outcome = applyGlobalPolicyFromEnv(server, { FN_BROWSER_GLOBAL_POLICY: "full_access" });
+    expect(outcome).toEqual({ applied: "full_access" });
+    expect(server.policy.getGlobalPolicy()).toBe("full_access");
   });
 
   it("ignores an invalid value and leaves the store untouched", async () => {

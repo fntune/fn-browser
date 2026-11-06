@@ -185,6 +185,33 @@ describe("PolicyStore global override", () => {
     expect(calls()).toBe(1);
   });
 
+  it("global=full_access auto-allows everything without prompting, even when session is `ask`", async () => {
+    const { store, bridge, sessionId, calls } =
+      await bootstrapWithSession("ask");
+    store.setGlobalPolicy("full_access");
+    for (const flags of [
+      { destructive: false },
+      { destructive: true },
+      { destructive: true, localOnly: true },
+    ]) {
+      const result = await store.requireConsent({ title: "t", body: "b", bridge, sessionId, ...flags });
+      expect(result.choice).toBe("allow");
+    }
+    expect(calls()).toBe(0);
+  });
+
+  it("turning full_access off restores the destructive prompt", async () => {
+    const { store, bridge, sessionId, calls } =
+      await bootstrapWithSession("act");
+    store.setGlobalPolicy("full_access");
+    await store.requireConsent({ title: "t", body: "b", bridge, sessionId, destructive: true });
+    expect(calls()).toBe(0);
+
+    store.setGlobalPolicy(null);
+    await store.requireConsent({ title: "t", body: "b", bridge, sessionId, destructive: true });
+    expect(calls()).toBe(1);
+  });
+
   it("clearing global (null) restores per-session behaviour", async () => {
     const { store, bridge, sessionId, calls } =
       await bootstrapWithSession("act");

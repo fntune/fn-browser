@@ -52,7 +52,9 @@ one can bind `:7722`), so use the daemon for several profiles.
   installer generates in `~/.fn-browser/env` (chmod 600), so no other local
   process can drive your browser. Side-panel routes stay loopback-trusted.
 - **HITL consent**: destructive tool calls always prompt in the side panel
-  unless you explicitly allowlist an origin ("Always allow on <host>").
+  unless you explicitly allowlist an origin ("Always allow on <host>") or turn
+  on **Full access** in the panel's Defaults, which auto-approves every consent
+  prompt in every session.
 - **Stealth CDP hygiene**: never calls `Runtime.enable`, `Console.enable`,
   `Debugger.enable`, or `Page.evaluateOnNewDocument`
   (`packages/browser/scripts/check-stealth.sh` enforces this in CI via the

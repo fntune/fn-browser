@@ -105,6 +105,32 @@ describe("createBrowserMcpServer", () => {
     if (!res.ok) expect(res.error.code).toBe("consent_denied");
   });
 
+  it("adopts an unowned user tab without a prompt under full access", async () => {
+    const sessions = new SessionRegistry();
+    const policy = new PolicyStore();
+    policy.setGlobalPolicy("full_access");
+    let consentPrompts = 0;
+    const bridge = stubBridge((method) => {
+      if (method === "__internal_request_consent") {
+        consentPrompts++;
+        return { ok: true, result: { choice: "deny" } };
+      }
+      return { ok: true, result: { id: 999, groupId: 1, windowId: 1 } };
+    });
+    const server = createBrowserMcpServer({ bridge, policyStore: policy, sessionRegistry: sessions });
+    const start = await server.callTool("start", { name: "a" }, { principalId: "alice" });
+    if (!start.ok) throw new Error("start failed");
+    const sid = (start.result as { sessionId: SessionId }).sessionId;
+
+    const res = await server.callTool(
+      "adopt_tab",
+      { tabId: 999 },
+      { sessionId: sid, principalId: "alice", authenticated: true },
+    );
+    expect(consentPrompts).toBe(0);
+    expect(res.ok).toBe(true);
+  });
+
   it("re-checks tab ownership after the consent await (tab un-owned mid-prompt)", async () => {
     const sessions = new SessionRegistry();
     const policy = new PolicyStore(sessions);

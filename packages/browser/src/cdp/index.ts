@@ -49,6 +49,7 @@ export {
   type ClickArgs,
   type EvaluateJsArgs,
   type FillFormArgs,
+  type GlobalHitlMode,
   type HitlMode,
   type NavigateArgs,
   type ObserveArgs,

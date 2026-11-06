@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HitlMode } from "@fn-browser/browser/cdp";
+import type { GlobalHitlMode } from "@fn-browser/browser/cdp";
 
-export type GlobalPolicy = HitlMode | null;
+export type GlobalPolicy = GlobalHitlMode | null;
 
 const URL = "http://localhost:7722/global-policy";
 const STORAGE_KEY = "fnGlobalPolicy";
@@ -11,7 +11,7 @@ async function readStorage(): Promise<GlobalPolicy> {
   try {
     const raw = await chrome.storage.local.get(STORAGE_KEY);
     const v = raw[STORAGE_KEY];
-    if (v === null || v === "ask" || v === "follow_plan" || v === "act") return v;
+    if (v === null || v === "ask" || v === "follow_plan" || v === "act" || v === "full_access") return v;
     return null;
   } catch {
     return null;
@@ -62,10 +62,21 @@ async function writeGlobal(policy: GlobalPolicy): Promise<GlobalPolicy> {
 }
 
 /**
+ * The saved policy to re-send to the host, if any. Only a host with no policy
+ * gets one, so a stale copy in another profile's panel can't replace a newer
+ * choice. Full access is never re-sent: the host persists it itself, and a stale
+ * copy must not turn it back on after it was switched off.
+ */
+export function policyToRehydrate(stored: GlobalPolicy, hostPolicy: GlobalPolicy): GlobalPolicy {
+  return hostPolicy === null && stored !== "full_access" ? stored : null;
+}
+
+/**
  * On first mount, push the chrome.storage-persisted policy to a freshly
- * spawned host that has no knowledge of it yet. Runs exactly once per panel
- * open; subsequent host restarts will be handled here again via the panel
- * port's reconnect flow (the query re-fetches and sees the host at null).
+ * spawned host that has no knowledge of it yet (see policyToRehydrate). Runs
+ * exactly once per panel open; subsequent host restarts will be handled here
+ * again via the panel port's reconnect flow (the query re-fetches and sees the
+ * host at null).
  */
 function useRehydrateToHost(): void {
   const queryClient = useQueryClient();
@@ -75,10 +86,13 @@ function useRehydrateToHost(): void {
       const stored = await readStorage();
       if (stored === null || cancelled) return;
       try {
+        const host = (await (await fetch(URL)).json()) as { policy: GlobalPolicy };
+        const policy = policyToRehydrate(stored, host.policy);
+        if (policy === null || cancelled) return;
         await fetch(URL, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ policy: stored }),
+          body: JSON.stringify({ policy }),
         });
         queryClient.invalidateQueries({ queryKey: ["global-policy"] });
       } catch {

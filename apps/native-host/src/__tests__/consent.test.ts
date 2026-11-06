@@ -19,10 +19,10 @@ import { browsersOf } from "./fixtures.js";
 
 const noopAudit = { append: async () => {} } as unknown as AuditLog;
 
-function bridgeReplying(reply: () => ToolResult): ExtensionBridge {
+function bridgeReplying(reply: (method: string) => ToolResult): ExtensionBridge {
   const bridge = new ExtensionBridge(new NativeMessagingBridge(new PassThrough(), new PassThrough()));
   Object.defineProperty(bridge, "isConnected", { get: () => true });
-  Object.assign(bridge, { async sendCommand() { return reply(); } });
+  Object.assign(bridge, { async sendCommand(method: string) { return reply(method); } });
   return bridge;
 }
 
@@ -323,5 +323,35 @@ describe("daemon consent integration through createMcpServer", () => {
     const body = (await res.json()) as { result: { content: Array<{ text: string }> } };
     expect(JSON.parse(body.result.content[0]!.text)).toMatchObject({ choice: "allow" });
     expect(topics).toEqual(["consent.requested", "consent.resolved"]);
+  });
+
+  it("runs a destructive action without reaching the registry under global Full access", async () => {
+    const bus = new EventBus();
+    const topics: string[] = [];
+    bus.subscribeAll((_c, e) => topics.push(e.topic));
+    const calls: string[] = [];
+    const { app, server } = createMcpServer({
+      browsers: browsersOf(
+        bridgeReplying((method) => {
+          calls.push(method);
+          return { ok: true, result: { clicked: true } };
+        }),
+      ),
+      consent: new ConsentRegistry(bus, noopAudit),
+    });
+    server.policy.setGlobalPolicy("full_access");
+
+    await app.request("/", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "click", arguments: { tabId: 1, selector: "button", destructive: true } },
+      }),
+    });
+    expect(calls).toEqual(["click"]);
+    expect(topics.filter((t) => t.startsWith("consent."))).toEqual([]);
   });
 });

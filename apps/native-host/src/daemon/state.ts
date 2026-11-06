@@ -10,10 +10,10 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import type { HitlMode } from "@fn-browser/browser/cdp";
+import type { GlobalHitlMode } from "@fn-browser/browser/cdp";
 
 interface PolicyState {
-  globalPolicy: HitlMode | null;
+  globalPolicy: GlobalHitlMode | null;
 }
 
 function stateFile(): string {
@@ -21,21 +21,21 @@ function stateFile(): string {
   return join(home, ".fn-browser", "state", "policy.json");
 }
 
-function isHitlMode(value: unknown): value is HitlMode {
-  return value === "ask" || value === "act" || value === "follow_plan";
+function isGlobalHitlMode(value: unknown): value is GlobalHitlMode {
+  return value === "ask" || value === "act" || value === "follow_plan" || value === "full_access";
 }
 
-export function loadPersistedGlobalPolicy(): HitlMode | null {
+export function loadPersistedGlobalPolicy(): GlobalHitlMode | null {
   try {
     const parsed = JSON.parse(readFileSync(stateFile(), "utf8")) as Partial<PolicyState>;
-    return isHitlMode(parsed.globalPolicy) ? parsed.globalPolicy : null;
+    return isGlobalHitlMode(parsed.globalPolicy) ? parsed.globalPolicy : null;
   } catch {
     // Missing/unreadable/corrupt state file → no persisted policy.
     return null;
   }
 }
 
-export function persistGlobalPolicy(policy: HitlMode | null): void {
+export function persistGlobalPolicy(policy: GlobalHitlMode | null): void {
   try {
     const file = stateFile();
     mkdirSync(dirname(file), { recursive: true });

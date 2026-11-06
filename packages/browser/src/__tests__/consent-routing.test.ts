@@ -79,6 +79,28 @@ describe("destructive consent routing", () => {
     expect(bridge.cdpCalls()).toBe(1);
   });
 
+  it.each([
+    ["click", { selector: "button" }],
+    ["fill_form", { fields: [] }],
+    ["evaluate_js", { expression: "1" }],
+  ])("global full_access runs %s(destructive=true) without prompting", async (tool, args) => {
+    // Deny — a prompt would block the call, so reaching CDP proves none was shown.
+    const bridge = scriptedBridge({ consentChoice: "deny" }) as TransportBridge & {
+      cdpCalls: () => number;
+    };
+    const policyStore = new PolicyStore();
+    policyStore.setGlobalPolicy("full_access");
+    const server = createBrowserMcpServer({
+      bridge,
+      sessionRegistry: new SessionRegistry(),
+      policyStore,
+    });
+
+    const r = await server.callTool(tool, { tabId: 1, destructive: true, ...args });
+    expect(r.ok).toBe(true);
+    expect(bridge.cdpCalls()).toBe(1);
+  });
+
   it("destructive click still prompts in 'act' mode (destructive invariant)", async () => {
     // Deny — if the invariant holds, the deny short-circuits and no CDP call fires.
     const bridge = scriptedBridge({ consentChoice: "deny" }) as TransportBridge & {

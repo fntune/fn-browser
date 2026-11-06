@@ -18,6 +18,8 @@ describe("daemon global-policy persistence", () => {
     expect(loadPersistedGlobalPolicy()).toBe("act");
     persistGlobalPolicy("ask");
     expect(loadPersistedGlobalPolicy()).toBe("ask");
+    persistGlobalPolicy("full_access");
+    expect(loadPersistedGlobalPolicy()).toBe("full_access");
   });
 
   it("clears to null", () => {
@@ -33,7 +35,7 @@ describe("daemon global-policy persistence", () => {
     // Malformed JSON → the parse error is swallowed.
     writeFileSync(file, "{ not json ]");
     expect(loadPersistedGlobalPolicy()).toBeNull();
-    // Valid JSON but an unknown policy value → rejected by the isHitlMode guard.
+    // Valid JSON but an unknown policy value → rejected by the isGlobalHitlMode guard.
     writeFileSync(file, JSON.stringify({ globalPolicy: "bogus" }));
     expect(loadPersistedGlobalPolicy()).toBeNull();
   });

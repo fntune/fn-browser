@@ -189,7 +189,7 @@ function AppInner(): React.JSX.Element {
                     onChange={setGlobalPolicy}
                   />
                   <p className="text-[11px] leading-snug text-[var(--muted-foreground)]">
-                    Overrides per-session policy. Destructive actions always prompt.
+                    Overrides per-session policy. Full access approves everything without asking, including destructive actions.
                   </p>
                   <Separator />
                   <div className="text-[10.5px] uppercase tracking-[0.08em] text-[var(--muted-foreground)]">

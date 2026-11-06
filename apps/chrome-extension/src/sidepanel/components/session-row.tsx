@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
-import type { HitlMode } from "@fn-browser/browser/cdp";
+import type { GlobalHitlMode, HitlMode } from "@fn-browser/browser/cdp";
+import type { GlobalPolicy } from "../hooks/use-global-policy.js";
 import type { SessionView } from "../hooks/use-sessions.js";
 import { tabGroupHex } from "../lib/chrome-palette.js";
 import { Badge } from "../ui/badge.js";
@@ -18,6 +19,11 @@ const POLICY_LABELS: Record<HitlMode, string> = {
   act: "Act",
 };
 
+const GLOBAL_LABELS: Record<GlobalHitlMode, string> = {
+  ...POLICY_LABELS,
+  full_access: "Full access",
+};
+
 const POLICY_DESCRIPTIONS: Record<HitlMode, string> = {
   ask: "Prompt before every write.",
   follow_plan: "Auto-allow non-destructive; destructive still prompts. (Act semantics today.)",
@@ -31,7 +37,7 @@ export function SessionRow({
 }: {
   session: SessionView;
   onPolicyChange: (policy: HitlMode) => void;
-  globalOverride?: HitlMode | null;
+  globalOverride?: GlobalPolicy;
 }): React.JSX.Element {
   const overridden = !!globalOverride;
   return (
@@ -81,9 +87,9 @@ export function SessionRow({
             </Select>
           </div>
         </TooltipTrigger>
-        <TooltipContent side="left">
+        <TooltipContent side="left" className="max-w-[180px]">
           {overridden
-            ? `Global override active: ${POLICY_LABELS[globalOverride as HitlMode]}. Clear it in the top toggle to use per-session policy.`
+            ? `Global override active: ${GLOBAL_LABELS[globalOverride as GlobalHitlMode]}. Clear it in the top toggle to use per-session policy.`
             : POLICY_DESCRIPTIONS[session.policy]}
         </TooltipContent>
       </Tooltip>

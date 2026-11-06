@@ -2,6 +2,7 @@ export type {
   BrowserAction,
   ClickArgs,
   FillFormArgs,
+  GlobalHitlMode,
   HitlMode,
   SessionId,
   TabId,
