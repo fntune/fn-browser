@@ -1,8 +1,13 @@
 /**
- * fill_form: focus each target input, dispatch trusted keypress events via
- * Input.insertText (which fires isTrusted=true input/change events), move on.
+ * fill_form: focus each target input, insert its value with Input.insertText,
+ * move on. It does not clear the field first.
  *
- * Human-pace hygiene: 80–250 ms between keypresses, with occasional 400-800 ms
+ * Input.insertText inserts text the way an IME or emoji keyboard does: the page
+ * gets trusted beforeinput/input events, but no keydown, keypress or keyup. A
+ * handler that waits for a key (Enter to commit a chip, say) never fires, and a
+ * "\n" in the value is not an Enter press.
+ *
+ * Human-pace hygiene: 80–250 ms between characters, with occasional 400-800 ms
  * "thinking" pauses between fields. Applied when humanPace is true.
  */
 
@@ -46,7 +51,7 @@ export async function fillForm(args: FillFormArgs): Promise<FillFormResult> {
 async function humanTypeText(tabId: TabId, text: string): Promise<void> {
   for (const ch of text) {
     await send(tabId, "Input.insertText", { text: ch });
-    // Keypress dwell: 80–250ms, with rare longer pauses (simulate thought).
+    // Per-character dwell: 80–250ms, with rare longer pauses (simulate thought).
     const dwell = 80 + Math.random() * 170;
     const pause = Math.random() < 0.05 ? 300 + Math.random() * 400 : 0;
     await sleep(dwell + pause);
