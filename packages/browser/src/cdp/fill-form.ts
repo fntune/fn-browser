@@ -7,11 +7,10 @@
  */
 
 import { attachIfNeeded } from "./attach.js";
-import { focusNode, querySelectorNodeId } from "./dom.js";
+import { focusNode, resolveNodeId } from "./dom.js";
 import { withTabMutex } from "./mutex.js";
-import { refToBackendNodeId } from "./observe.js";
 import { send } from "./send.js";
-import { browserError, type FillFormArgs, type TabId } from "./types.js";
+import type { FillFormArgs, TabId } from "./types.js";
 
 export interface FillFormResult {
   ok: true;
@@ -23,7 +22,7 @@ export async function fillForm(args: FillFormArgs): Promise<FillFormResult> {
     await attachIfNeeded(args.tabId);
 
     for (const field of args.fields) {
-      const nodeId = await resolveNodeId(args.tabId, field);
+      const nodeId = await resolveNodeId(args.tabId, field, "fill_form field");
       await focusNode(args.tabId, nodeId);
 
       const values = Array.isArray(field.value) ? field.value : [field.value];
@@ -42,40 +41,6 @@ export async function fillForm(args: FillFormArgs): Promise<FillFormResult> {
 
     return { ok: true, fieldCount: args.fields.length };
   });
-}
-
-async function resolveNodeId(
-  tabId: TabId,
-  field: FillFormArgs["fields"][number],
-): Promise<number> {
-  if (field.ref) {
-    const backendNodeId = refToBackendNodeId(field.ref);
-    if (backendNodeId === undefined) throwNotFound(field.ref);
-    // Convert backendNodeId -> nodeId via DOM.pushNodesByBackendIdsToFrontend.
-    const { nodeIds } = await send<{ nodeIds: number[] }>(
-      tabId,
-      "DOM.pushNodesByBackendIdsToFrontend",
-      { backendNodeIds: [backendNodeId] },
-    );
-    if (!nodeIds[0]) throwNotFound(field.ref);
-    return nodeIds[0]!;
-  }
-  if (field.selector) {
-    const nodeId = await querySelectorNodeId(tabId, field.selector);
-    if (nodeId === undefined) throwNotFound(field.selector);
-    return nodeId!;
-  }
-  throw new Error("fill_form field requires selector or ref");
-}
-
-function throwNotFound(selector: string): never {
-  const err = browserError("element_not_found", {
-    selector,
-    message: `element ${selector} not found`,
-  });
-  const e = new Error(err.message);
-  (e as Error & { browserError: typeof err }).browserError = err;
-  throw e;
 }
 
 async function humanTypeText(tabId: TabId, text: string): Promise<void> {

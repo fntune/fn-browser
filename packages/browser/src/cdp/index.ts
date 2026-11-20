@@ -9,7 +9,13 @@ export {
 } from "./attach.js";
 export { BrowserController, type BrowserControllerOptions } from "./browser-controller.js";
 export { click, type ClickResult } from "./click.js";
-export { describeNode, focusNode, querySelectorNodeId } from "./dom.js";
+export {
+  describeNode,
+  focusNode,
+  querySelectorNodeId,
+  resolveNodeId,
+  type ElementTarget,
+} from "./dom.js";
 export { evaluateJs, type EvaluateJsResult } from "./evaluate-js.js";
 export { fillForm, type FillFormResult } from "./fill-form.js";
 export {
