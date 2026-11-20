@@ -28,4 +28,4 @@ This library **never** calls the CDP domains that leak side channels detectable 
 - `Page.evaluateOnNewDocument`
 - `Debugger.enable`
 
-The primitives used (`DOM.setFileInputFiles`, `Input.dispatchMouseEvent`, `Page.captureScreenshot`, `Accessibility.getFullAXTree`, etc.) do not require any of the above. A CI grep guards against regressions.
+The primitives used (`DOM.setFileInputFiles`, `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Page.captureScreenshot`, `Accessibility.getFullAXTree`, etc.) do not require any of the above. A CI grep guards against regressions.
