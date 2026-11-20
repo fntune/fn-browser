@@ -75,6 +75,28 @@ export interface FillFormArgs extends BrowserActionMeta {
   humanPace?: boolean;
 }
 
+export interface PressKeyArgs extends BrowserActionMeta {
+  tabId: TabId;
+  /** A key or combo ("Enter", "Shift+Tab", "Meta+a"), or several pressed in order. */
+  key: string | string[];
+  /** Element to focus first; without one, keys go to the focused element. */
+  selector?: string;
+  ref?: string;
+  destructive?: boolean;
+  reason?: string;
+}
+
+export interface TypeTextArgs extends BrowserActionMeta {
+  tabId: TabId;
+  text: string;
+  /** Element to focus first; without one, text goes to the focused element. */
+  selector?: string;
+  ref?: string;
+  destructive?: boolean;
+  humanPace?: boolean;
+  reason?: string;
+}
+
 export interface NavigateArgs extends BrowserActionMeta {
   tabId: TabId;
   url: string;
@@ -116,6 +138,8 @@ export type BrowserAction =
   | { kind: "navigate"; args: NavigateArgs }
   | { kind: "click"; args: ClickArgs }
   | { kind: "fill_form"; args: FillFormArgs }
+  | { kind: "press_key"; args: PressKeyArgs }
+  | { kind: "type_text"; args: TypeTextArgs }
   | { kind: "observe"; args: ObserveArgs }
   | { kind: "screenshot"; args: ScreenshotArgs }
   | { kind: "evaluate_js"; args: EvaluateJsArgs };

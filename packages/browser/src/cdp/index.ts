@@ -19,6 +19,22 @@ export {
 export { evaluateJs, type EvaluateJsResult } from "./evaluate-js.js";
 export { fillForm, type FillFormResult } from "./fill-form.js";
 export {
+  pressKey,
+  typeText,
+  type PressKeyResult,
+  type TypeTextResult,
+} from "./keyboard.js";
+export {
+  keyForCharacter,
+  keysForText,
+  MODIFIER_BITS,
+  MODIFIER_KEYS,
+  parseKeyCombo,
+  type KeyCombo,
+  type KeyDefinition,
+  type ModifierName,
+} from "./keys.js";
+export {
   ensureLogCapture,
   readConsole,
   type ConsoleEntry,
@@ -60,10 +76,12 @@ export {
   type NavigateArgs,
   type ObserveArgs,
   type ObserveResult,
+  type PressKeyArgs,
   type RunId,
   type ScreenshotArgs,
   type SessionId,
   type TabId,
   type TabInfo,
+  type TypeTextArgs,
   type UploadArgs,
 } from "./types.js";

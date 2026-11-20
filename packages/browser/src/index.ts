@@ -4,9 +4,11 @@ export type {
   FillFormArgs,
   GlobalHitlMode,
   HitlMode,
+  PressKeyArgs,
   SessionId,
   TabId,
   TabInfo,
+  TypeTextArgs,
   UploadArgs,
 } from "./cdp/types.js";
 export {
