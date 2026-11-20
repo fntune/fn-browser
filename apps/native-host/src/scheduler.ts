@@ -7,6 +7,8 @@ const MUTATING_METHODS: ReadonlySet<string> = new Set([
   "navigate",
   "click",
   "fill_form",
+  "press_key",
+  "type_text",
   "upload_file",
   "evaluate_js",
   // adopt_tab re-parents a tab — must serialize concurrent adopts of same tab.

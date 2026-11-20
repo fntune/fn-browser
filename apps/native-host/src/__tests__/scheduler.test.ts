@@ -77,6 +77,23 @@ describe("CommandScheduler", () => {
     expect(tab5Peak).toBe(1); // never two concurrent mutating ops on tab 5
   });
 
+  it.each(["press_key", "type_text"])("serializes %s behind a click on the same tab", async (method) => {
+    const sched = new CommandScheduler({ maxInFlight: 10, maxQueueDepth: 100 });
+    const gate = deferred<ToolResult>();
+    const click = sched.submit({ method: "click", tabId: 5 }, async () => gate.promise);
+    let keysRan = false;
+    const keys = sched.submit({ method, tabId: 5 }, async () => {
+      keysRan = true;
+      return OK;
+    });
+
+    await tick();
+    expect(keysRan).toBe(false); // waits for the click on tab 5
+    gate.resolve(OK);
+    await Promise.all([click, keys]);
+    expect(keysRan).toBe(true);
+  });
+
   it("serializes concurrent adopt_tab on the same tab", async () => {
     const sched = new CommandScheduler({ maxInFlight: 10, maxQueueDepth: 100 });
     const g1 = deferred<ToolResult>();

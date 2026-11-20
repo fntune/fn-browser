@@ -85,6 +85,8 @@ export type HostCommandMethod =
   | "navigate"
   | "click"
   | "fill_form"
+  | "press_key"
+  | "type_text"
   | "observe"
   | "screenshot"
   | "read_page"

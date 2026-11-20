@@ -20,11 +20,13 @@ import {
   listTabs,
   navigate,
   observe,
+  pressKey,
   querySelectorNodeId,
   readConsole,
   readNetwork,
   readPage,
   screenshot,
+  typeText,
   describeNode,
   detachTab,
   type GroupInstruction,
@@ -153,6 +155,25 @@ export function createCommandRouter(deps: CommandRouterDeps) {
           fields: p.fields as Array<{ selector?: string; ref?: string; value: string | string[] }>,
           destructive: p.destructive as boolean | undefined,
           humanPace: p.human_pace as boolean | undefined,
+        });
+      case "press_key":
+        return pressKey({
+          tabId: p.tabId as TabId,
+          key: p.key as string | string[],
+          selector: p.selector as string | undefined,
+          ref: p.ref as string | undefined,
+          destructive: p.destructive as boolean | undefined,
+          reason: p.reason as string | undefined,
+        });
+      case "type_text":
+        return typeText({
+          tabId: p.tabId as TabId,
+          text: p.text as string,
+          selector: p.selector as string | undefined,
+          ref: p.ref as string | undefined,
+          destructive: p.destructive as boolean | undefined,
+          humanPace: p.human_pace as boolean | undefined,
+          reason: p.reason as string | undefined,
         });
       case "find":
         return handleFind(p.tabId as TabId, p.selector as string);

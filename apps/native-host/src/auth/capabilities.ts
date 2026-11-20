@@ -84,6 +84,8 @@ const TOOL_CAPABILITY: Record<string, Capability> = {
   navigate: "page.act",
   click: "page.act",
   fill_form: "page.act",
+  press_key: "page.act",
+  type_text: "page.act",
   // privileged
   upload_file: "files.upload",
   evaluate_js: "js.evaluate",

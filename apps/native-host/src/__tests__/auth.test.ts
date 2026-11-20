@@ -103,6 +103,8 @@ describe("capability tiers", () => {
     const p = principal("read");
     expect(authorizeTool(p, "read_page").allowed).toBe(true);
     expect(authorizeTool(p, "navigate").allowed).toBe(false);
+    expect(authorizeTool(p, "press_key").allowed).toBe(false);
+    expect(authorizeTool(p, "type_text").allowed).toBe(false);
     expect(authorizeTool(p, "upload_file").allowed).toBe(false);
     expect(authorizeTool(p, "evaluate_js").allowed).toBe(false);
   });
@@ -111,6 +113,8 @@ describe("capability tiers", () => {
     const p = principal("act");
     expect(authorizeTool(p, "navigate").allowed).toBe(true);
     expect(authorizeTool(p, "click").allowed).toBe(true);
+    expect(authorizeTool(p, "press_key")).toEqual({ allowed: true, required: "page.act" });
+    expect(authorizeTool(p, "type_text")).toEqual({ allowed: true, required: "page.act" });
     expect(authorizeTool(p, "upload_file").allowed).toBe(false);
     expect(authorizeTool(p, "evaluate_js").allowed).toBe(false);
   });

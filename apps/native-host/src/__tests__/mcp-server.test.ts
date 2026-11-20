@@ -600,3 +600,40 @@ describe("createMcpServer (JSON-RPC HTTP)", () => {
     expect(body.error.code).toBe(-32601);
   });
 });
+
+describe("press_key / type_text dispatch", () => {
+  it.each([
+    ["press_key", { key: "Enter" }],
+    ["type_text", { text: "hello" }],
+  ])("drops a queued %s once its session starts closing", async (tool, args) => {
+    let releaseClick!: () => void;
+    const clickHeld = new Promise<void>((resolve) => {
+      releaseClick = resolve;
+    });
+    const sent: string[] = [];
+    const bridge = makeBridge({
+      sendCommand: async (method: string): Promise<CommandResult | CommandFailure> => {
+        sent.push(method);
+        if (method === "click") await clickHeld;
+        return { ok: true, result: { ok: true } };
+      },
+    } as unknown as Partial<ExtensionBridge>);
+    const { server, sessions } = createMcpServer({ browsers: browsersOf(bridge) });
+    const session = sessions.start({ name: "keys" });
+    const tabId = 5 as unknown as TabId;
+    sessions.attachTab(session.id, tabId);
+
+    const click = server.callTool("click", { tabId, selector: "button" }, { sessionId: session.id });
+    await new Promise((r) => setTimeout(r, 0));
+    const keys = server.callTool(tool, { tabId, ...args }, { sessionId: session.id });
+    await new Promise((r) => setTimeout(r, 0));
+
+    // The keys wait behind the click in tab 5's lane; the session begins closing meanwhile.
+    session.closing = true;
+    releaseClick();
+
+    expect(await keys).toMatchObject({ ok: false, error: { code: "session_closing" } });
+    await click;
+    expect(sent).toEqual(["click"]);
+  });
+});
