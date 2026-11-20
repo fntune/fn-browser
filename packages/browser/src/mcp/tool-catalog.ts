@@ -199,7 +199,7 @@ export const TOOLS: readonly ToolSchema[] = [
   {
     name: "fill_form",
     description:
-      "Fill multiple fields in one call. Each field has selector|ref and value.",
+      "Fill multiple fields in one call. Each field has selector|ref and value. Values are inserted with Input.insertText: the page gets input events but no key events, and a field is not cleared first. Use press_key or type_text when the page acts on keys (Enter to add a chip, say).",
     permission: "write",
     inputSchema: schemaObject(
       {
@@ -222,6 +222,45 @@ export const TOOLS: readonly ToolSchema[] = [
         human_pace: boolean,
       },
       ["tabId", "fields"],
+    ),
+  },
+  {
+    name: "press_key",
+    description:
+      "Press a key or key combo with trusted key events (keydown, keypress when the key types a character, keyup): 'Enter', 'Tab', 'Escape', 'Backspace', 'Delete', 'ArrowDown', 'Home', 'PageDown', 'Space', a single character, or a combo such as 'Shift+Tab' or 'Meta+a'. Modifiers: Shift, Control (Ctrl), Alt (Option), Meta (Cmd). Pass an array to press several in order. With selector or ref the element is focused first; otherwise keys go to the focused element. Set destructive=true when the key sends or submits (Enter on a form): routes through the consent queue.",
+    permission: "write",
+    inputSchema: schemaObject(
+      {
+        sessionId: sessionIdArg,
+        tabId: tabIdArg,
+        key: {
+          anyOf: [string, { type: "array", items: string, minItems: 1 }],
+        },
+        selector: string,
+        ref: string,
+        destructive: boolean,
+        reason: string,
+      },
+      ["tabId", "key"],
+    ),
+  },
+  {
+    name: "type_text",
+    description:
+      "Type text one character at a time with trusted key events: keydown, keypress, input and keyup for every character, where fill_form inserts text with no key events. '\\n' presses Enter and '\\t' presses Tab. With selector or ref the element is focused first; otherwise text goes to the focused element. Nothing is cleared first. human_pace=true spaces keys 80–250 ms apart (long text can then outrun the 60 s call budget). destructive=true routes through the consent queue.",
+    permission: "write",
+    inputSchema: schemaObject(
+      {
+        sessionId: sessionIdArg,
+        tabId: tabIdArg,
+        text: string,
+        selector: string,
+        ref: string,
+        human_pace: boolean,
+        destructive: boolean,
+        reason: string,
+      },
+      ["tabId", "text"],
     ),
   },
   {

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   createBrowserMcpServer,
+  getToolByName,
+  isReplaySafeTool,
   REMOTE_ORIGIN_POLICY,
   type TransportBridge,
   type ToolResult,
@@ -276,5 +278,85 @@ describe("createBrowserMcpServer", () => {
     });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.result).toMatchObject({ choice: "allow" });
+  });
+});
+
+describe("press_key / type_text", () => {
+  /** A bridge that approves every consent prompt and records each call. */
+  function recordingBridge(): TransportBridge & {
+    calls: Array<{ method: string; params: Record<string, unknown>; timeoutMs?: number }>;
+  } {
+    const calls: Array<{ method: string; params: Record<string, unknown>; timeoutMs?: number }> = [];
+    return {
+      calls,
+      isConnected: true,
+      async sendToExtension(method, params, options): Promise<ToolResult> {
+        calls.push({ method, params, ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}) });
+        if (method === "__internal_request_consent") return { ok: true, result: { choice: "allow" } };
+        return { ok: true, result: { ok: true } };
+      },
+    };
+  }
+
+  it("are write tools that need a tab and a key or text, and are never replayed", () => {
+    for (const [name, field] of [
+      ["press_key", "key"],
+      ["type_text", "text"],
+    ] as const) {
+      const tool = getToolByName(name);
+      expect(tool?.permission).toBe("write");
+      expect(tool?.inputSchema.required).toEqual(["tabId", field]);
+      expect(isReplaySafeTool(name)).toBe(false);
+    }
+  });
+
+  it.each([
+    [{ key: ["Enter", "Entr"] }, /unknown key "Entr"/],
+    [{ key: "Hyper+a" }, /unknown modifier "Hyper"/],
+    [{ key: [] }, /at least one key/],
+  ])("rejects press_key %j before any prompt or dispatch", async (args, message) => {
+    const bridge = recordingBridge();
+    const server = createBrowserMcpServer({ bridge });
+    const r = await server.callTool("press_key", { tabId: 1, destructive: true, ...args });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe("invalid_argument");
+      expect(r.error.message).toMatch(message);
+    }
+    expect(bridge.calls).toEqual([]);
+  });
+
+  it("rejects type_text without string text", async () => {
+    const bridge = recordingBridge();
+    const server = createBrowserMcpServer({ bridge });
+    const r = await server.callTool("type_text", { tabId: 1, text: 42 });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("invalid_argument");
+    expect(bridge.calls).toEqual([]);
+  });
+
+  it("names the keys and shows the whole text in the consent prompt", async () => {
+    const bridge = recordingBridge();
+    const server = createBrowserMcpServer({ bridge });
+    const text = `line one\nline two ${"x".repeat(300)}`;
+
+    await server.callTool("press_key", { tabId: 1, key: ["Shift+Tab", "Enter"], destructive: true });
+    await server.callTool("type_text", { tabId: 1, text, destructive: true });
+
+    const prompts = bridge.calls.filter((c) => c.method === "__internal_request_consent");
+    expect(prompts.map((p) => p.params.title)).toEqual(["Confirm key press", "Confirm typing"]);
+    expect(prompts[0]?.params.body).toContain("keys Shift+Tab, Enter");
+    expect(prompts[1]?.params.body).toContain(`text ${JSON.stringify(text)}`);
+  });
+
+  it("forwards to the extension under the tool's own name, type_text with the 60 s budget", async () => {
+    const bridge = recordingBridge();
+    const server = createBrowserMcpServer({ bridge });
+    await server.callTool("press_key", { tabId: 1, key: "Escape" });
+    await server.callTool("type_text", { tabId: 1, text: "hi", human_pace: true });
+    expect(bridge.calls).toEqual([
+      { method: "press_key", params: { tabId: 1, key: "Escape" } },
+      { method: "type_text", params: { tabId: 1, text: "hi", human_pace: true }, timeoutMs: 60_000 },
+    ]);
   });
 });

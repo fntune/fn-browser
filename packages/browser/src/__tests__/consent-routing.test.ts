@@ -80,8 +80,42 @@ describe("destructive consent routing", () => {
   });
 
   it.each([
+    ["press_key", { key: "Enter" }],
+    ["type_text", { text: "hello" }],
+  ])("gates %s like click: destructive prompts, denial blocks CDP", async (tool, args) => {
+    const run = async (choice: "allow" | "deny", destructive: boolean) => {
+      const bridge = scriptedBridge({ consentChoice: choice }) as TransportBridge & {
+        cdpCalls: () => number;
+      };
+      const server = createBrowserMcpServer({
+        bridge,
+        sessionRegistry: new SessionRegistry(),
+        policyStore: new PolicyStore(),
+      });
+      const r = await server.callTool(tool, { tabId: 1, destructive, ...args });
+      return { r, cdpCalls: bridge.cdpCalls() };
+    };
+
+    const denied = await run("deny", true);
+    expect(denied.r.ok).toBe(false);
+    if (!denied.r.ok) expect(denied.r.error.code).toBe("consent_denied");
+    expect(denied.cdpCalls).toBe(0);
+
+    const allowed = await run("allow", true);
+    expect(allowed.r.ok).toBe(true);
+    expect(allowed.cdpCalls).toBe(1);
+
+    // Not destructive: no prompt, so a deny answer is never consulted.
+    const plain = await run("deny", false);
+    expect(plain.r.ok).toBe(true);
+    expect(plain.cdpCalls).toBe(1);
+  });
+
+  it.each([
     ["click", { selector: "button" }],
     ["fill_form", { fields: [] }],
+    ["press_key", { key: "Enter" }],
+    ["type_text", { text: "hello" }],
     ["evaluate_js", { expression: "1" }],
   ])("global full_access runs %s(destructive=true) without prompting", async (tool, args) => {
     // Deny — a prompt would block the call, so reaching CDP proves none was shown.

@@ -23,6 +23,7 @@ import {
 import type { SessionId, TabId, ChromeTabGroupColor } from "../cdp/types.js";
 import { isChromeTabGroupColor } from "../cdp/types.js";
 import type { GroupInstruction } from "../cdp/tabs.js";
+import { parseKeyCombo } from "../cdp/keys.js";
 
 export { isReplaySafeTool };
 
@@ -132,6 +133,8 @@ const EXTENSION_BACKED_TOOLS: ReadonlySet<string> = new Set([
   "observe",
   "click",
   "fill_form",
+  "press_key",
+  "type_text",
   "upload_file",
   "evaluate_js",
   "read_console",
@@ -151,6 +154,8 @@ const TAB_SCOPED_TOOLS: ReadonlySet<string> = new Set([
   "observe",
   "click",
   "fill_form",
+  "press_key",
+  "type_text",
   "upload_file",
   "evaluate_js",
   "read_console",
@@ -161,6 +166,8 @@ const TAB_SCOPED_TOOLS: ReadonlySet<string> = new Set([
 const CONSENT_GATED_TOOLS: ReadonlySet<string> = new Set([
   "click",
   "fill_form",
+  "press_key",
+  "type_text",
   "evaluate_js",
 ]);
 
@@ -381,6 +388,14 @@ export function createBrowserMcpServer(options: McpServerOptions): McpServer {
           }
         }
 
+        // Reject a key the extension could not press before anyone is asked to approve it.
+        if (name === "press_key" || name === "type_text") {
+          const invalid = keyboardArgumentError(name, args);
+          if (invalid) {
+            return { ok: false, error: { code: "invalid_argument", message: invalid } };
+          }
+        }
+
         // SSRF / egress gate: create_tab + navigate must clear the origin policy
         // before the target reaches the browser.
         if ((name === "create_tab" || name === "navigate") && typeof args.url === "string") {
@@ -501,8 +516,8 @@ function bridgeOptionsFor(
   } else if (name === "upload_file") {
     timeoutMs = typeof args.timeoutMs === "number" ? args.timeoutMs : 60_000;
   }
-  // human_pace can exceed the 20s default on long forms.
-  if (name === "fill_form") {
+  // human_pace can exceed the 20s default on long forms and long text.
+  if (name === "fill_form" || name === "type_text") {
     timeoutMs = typeof args.timeoutMs === "number" ? args.timeoutMs : 60_000;
   }
   if (timeoutMs === undefined && signal === undefined && sessionId === undefined) return undefined;
@@ -907,11 +922,32 @@ function consentTitleFor(tool: string, args: Record<string, unknown>): string {
       return "Confirm destructive click";
     case "fill_form":
       return "Confirm destructive form submission";
+    case "press_key":
+      return "Confirm key press";
+    case "type_text":
+      return "Confirm typing";
     case "evaluate_js":
       return "Confirm JS execution";
     default:
       return `Confirm ${tool}`;
   }
+}
+
+/** Why press_key / type_text arguments can't be dispatched, or undefined when they can. */
+function keyboardArgumentError(tool: string, args: Record<string, unknown>): string | undefined {
+  if (tool === "type_text") {
+    return typeof args.text === "string" ? undefined : "type_text requires text as a string.";
+  }
+  const keys = Array.isArray(args.key) ? args.key : [args.key];
+  if (keys.length === 0) return "press_key requires at least one key.";
+  for (const key of keys) {
+    try {
+      parseKeyCombo(key as string);
+    } catch (err) {
+      return `press_key: ${err instanceof Error ? err.message : String(err)}`;
+    }
+  }
+  return undefined;
 }
 
 function consentBodyFor(tool: string, args: Record<string, unknown>): string {
@@ -925,6 +961,13 @@ function consentBodyFor(tool: string, args: Record<string, unknown>): string {
   }
   if (tool === "fill_form" && Array.isArray(args.fields)) {
     parts.push(`${args.fields.length} field(s)`);
+  }
+  if (tool === "press_key") {
+    const keys = Array.isArray(args.key) ? args.key : [args.key];
+    parts.push(`keys ${keys.map(String).join(", ")}`);
+  }
+  if (tool === "type_text" && typeof args.text === "string") {
+    parts.push(`text ${JSON.stringify(args.text)}`);
   }
   return parts.join(" · ") || "Destructive action pending approval.";
 }
