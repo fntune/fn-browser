@@ -2,8 +2,12 @@
 
 Browser automation MCP for Claude: Claude drives your Chrome through a local
 MV3 extension + Bun native-messaging host. MCP tools for navigate, click,
-screenshot, fill_form, press_key, type_text, upload_file, evaluate_js, tabs and
-sessions, with human-in-the-loop consent prompts for anything destructive.
+screenshot, fill_form, press_key, type_text, upload_file, google_signin,
+evaluate_js, tabs and sessions, with human-in-the-loop consent prompts for
+anything destructive. google_signin finishes a Google sign-in with the
+profile's own account: it picks that account on the chooser and presses
+Continue on the sign-in confirmation, and stops at a password, a verification
+step or any page asking for more than sign-in.
 
 ## Layout
 
