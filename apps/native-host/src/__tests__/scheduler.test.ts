@@ -77,7 +77,7 @@ describe("CommandScheduler", () => {
     expect(tab5Peak).toBe(1); // never two concurrent mutating ops on tab 5
   });
 
-  it.each(["press_key", "type_text"])("serializes %s behind a click on the same tab", async (method) => {
+  it.each(["press_key", "type_text", "google_signin"])("serializes %s behind a click on the same tab", async (method) => {
     const sched = new CommandScheduler({ maxInFlight: 10, maxQueueDepth: 100 });
     const gate = deferred<ToolResult>();
     const click = sched.submit({ method: "click", tabId: 5 }, async () => gate.promise);

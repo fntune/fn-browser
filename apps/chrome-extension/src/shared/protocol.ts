@@ -87,6 +87,7 @@ export type HostCommandMethod =
   | "fill_form"
   | "press_key"
   | "type_text"
+  | "google_signin"
   | "observe"
   | "screenshot"
   | "read_page"

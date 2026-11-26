@@ -17,6 +17,7 @@ import {
   fillForm,
   getBrowserError,
   getPageText,
+  googleSignin,
   listTabs,
   navigate,
   observe,
@@ -39,6 +40,7 @@ import type {
 } from "../shared/protocol.js";
 import { consentQueue } from "./consent-queue.js";
 import { hasOrigin } from "./allowlist.js";
+import { profileEmail } from "./identity.js";
 import { endSessionGroup, type EndSessionGroupArgs } from "./session-group.js";
 
 export interface CommandRouterDeps {
@@ -174,6 +176,12 @@ export function createCommandRouter(deps: CommandRouterDeps) {
           destructive: p.destructive as boolean | undefined,
           humanPace: p.human_pace as boolean | undefined,
           reason: p.reason as string | undefined,
+        });
+      case "google_signin":
+        return googleSignin({
+          tabId: p.tabId as TabId,
+          email: await profileEmail(),
+          timeoutMs: p.timeoutMs as number | undefined,
         });
       case "find":
         return handleFind(p.tabId as TabId, p.selector as string);

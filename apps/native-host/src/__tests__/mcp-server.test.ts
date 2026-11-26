@@ -601,10 +601,11 @@ describe("createMcpServer (JSON-RPC HTTP)", () => {
   });
 });
 
-describe("press_key / type_text dispatch", () => {
+describe("press_key / type_text / google_signin dispatch", () => {
   it.each([
     ["press_key", { key: "Enter" }],
     ["type_text", { text: "hello" }],
+    ["google_signin", {}],
   ])("drops a queued %s once its session starts closing", async (tool, args) => {
     let releaseClick!: () => void;
     const clickHeld = new Promise<void>((resolve) => {

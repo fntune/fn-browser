@@ -105,6 +105,7 @@ describe("capability tiers", () => {
     expect(authorizeTool(p, "navigate").allowed).toBe(false);
     expect(authorizeTool(p, "press_key").allowed).toBe(false);
     expect(authorizeTool(p, "type_text").allowed).toBe(false);
+    expect(authorizeTool(p, "google_signin").allowed).toBe(false);
     expect(authorizeTool(p, "upload_file").allowed).toBe(false);
     expect(authorizeTool(p, "evaluate_js").allowed).toBe(false);
   });
@@ -115,6 +116,7 @@ describe("capability tiers", () => {
     expect(authorizeTool(p, "click").allowed).toBe(true);
     expect(authorizeTool(p, "press_key")).toEqual({ allowed: true, required: "page.act" });
     expect(authorizeTool(p, "type_text")).toEqual({ allowed: true, required: "page.act" });
+    expect(authorizeTool(p, "google_signin")).toEqual({ allowed: true, required: "page.act" });
     expect(authorizeTool(p, "upload_file").allowed).toBe(false);
     expect(authorizeTool(p, "evaluate_js").allowed).toBe(false);
   });

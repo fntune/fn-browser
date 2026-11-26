@@ -16,6 +16,9 @@ interface Sent {
 }
 
 const sent: Sent[] = [];
+/** What Runtime.evaluate answers, and the profile's signed-in email. */
+let pageValue: unknown = null;
+let profile = "";
 
 beforeAll(() => {
   (globalThis as { chrome?: unknown }).chrome = {
@@ -34,10 +37,15 @@ beforeAll(() => {
         cb: (result: unknown) => void,
       ): void {
         sent.push({ tabId: target.tabId, method, params });
-        cb(method === "DOM.getDocument" ? { root: { nodeId: 1 } } : { nodeId: 3 });
+        if (method === "Runtime.evaluate") cb({ result: { type: "object", value: pageValue } });
+        else cb(method === "DOM.getDocument" ? { root: { nodeId: 1 } } : { nodeId: 3 });
       },
     },
     runtime: {},
+    identity: {
+      AccountStatus: { ANY: "ANY" },
+      getProfileUserInfo: async () => ({ email: profile, id: "" }),
+    },
     storage: { onChanged: { addListener(): void {} }, local: { get: async () => ({}) } },
     tabs: { sendMessage: async () => undefined },
   };
@@ -88,5 +96,38 @@ describe("command router: keyboard", () => {
     expect(res).toMatchObject({ id: "cmd-1", kind: "response", ok: false });
     expect((res as { error: { message: string } }).error.message).toMatch(/unknown key "Entr"/);
     expect(sent.some((s) => s.tabId === 13)).toBe(false);
+  });
+});
+
+describe("command router: google_signin", () => {
+  const chooser = (accounts: string[]) => ({
+    href: "https://accounts.google.com/v3/signin/accountchooser",
+    host: "accounts.google.com",
+    path: "/v3/signin/accountchooser",
+    heading: "Choose an account",
+    accounts,
+    passwordField: false,
+    emailField: false,
+    continueMarked: false,
+  });
+
+  it("looks for the profile's own account on the tab it was given", async () => {
+    profile = "ops@example.com";
+    pageValue = chooser(["marketing@example.com"]);
+    const res = (await route("google_signin", { tabId: 21 })) as { ok: boolean; error: { code: string; message: string } };
+    expect(res.ok).toBe(false);
+    expect(res.error.code).toBe("google_signin_stopped");
+    expect(res.error.message).toContain("not ops@example.com");
+    expect(sent.some((s) => s.tabId === 21 && s.method === "Runtime.evaluate")).toBe(true);
+    expect(sent.some((s) => s.tabId === 21 && s.method === "Input.dispatchMouseEvent")).toBe(false);
+  });
+
+  it("stops before reading the page when the profile has no account", async () => {
+    profile = "";
+    pageValue = chooser(["ops@example.com"]);
+    const res = (await route("google_signin", { tabId: 22 })) as { ok: boolean; error: { code: string; message: string } };
+    expect(res).toMatchObject({ ok: false, error: { code: "google_signin_stopped" } });
+    expect(res.error.message).toMatch(/no_profile_account/);
+    expect(sent.some((s) => s.tabId === 22)).toBe(false);
   });
 });

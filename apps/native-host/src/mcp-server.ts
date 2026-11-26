@@ -63,6 +63,7 @@ const MUTATING_METHODS: ReadonlySet<string> = new Set([
   "fill_form",
   "press_key",
   "type_text",
+  "google_signin",
   "upload_file",
   "evaluate_js",
   "adopt_tab",

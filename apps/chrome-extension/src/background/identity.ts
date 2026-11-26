@@ -18,7 +18,8 @@ export async function resolveBrowserIdentity(): Promise<BrowserIdentity> {
   return { id, label: (await profileEmail()) || id };
 }
 
-async function profileEmail(): Promise<string> {
+/** The profile's signed-in email, or "" when there is none or the API is missing. */
+export async function profileEmail(): Promise<string> {
   try {
     const info = await chrome.identity.getProfileUserInfo({
       accountStatus: chrome.identity.AccountStatus.ANY,
