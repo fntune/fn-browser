@@ -117,6 +117,9 @@ export interface McpServer {
   ): Promise<ToolResult>;
 }
 
+/** google_signin's longest wait, under the 60 s call deadline. */
+const GOOGLE_SIGNIN_MAX_TIMEOUT_MS = 50_000;
+
 const SESSION_TOOLS: ReadonlySet<string> = new Set(["start", "end", "info", "list_sessions"]);
 
 const HOST_POLICY_TOOLS: ReadonlySet<string> = new Set(["require_consent"]);
@@ -136,6 +139,7 @@ const EXTENSION_BACKED_TOOLS: ReadonlySet<string> = new Set([
   "press_key",
   "type_text",
   "upload_file",
+  "google_signin",
   "evaluate_js",
   "read_console",
   "read_network",
@@ -157,6 +161,7 @@ const TAB_SCOPED_TOOLS: ReadonlySet<string> = new Set([
   "press_key",
   "type_text",
   "upload_file",
+  "google_signin",
   "evaluate_js",
   "read_console",
   "read_network",
@@ -388,6 +393,19 @@ export function createBrowserMcpServer(options: McpServerOptions): McpServer {
           }
         }
 
+        if (name === "google_signin" && args.timeoutMs !== undefined) {
+          const t = args.timeoutMs;
+          if (typeof t !== "number" || !Number.isFinite(t) || t < 1_000 || t > GOOGLE_SIGNIN_MAX_TIMEOUT_MS) {
+            return {
+              ok: false,
+              error: {
+                code: "invalid_argument",
+                message: `google_signin timeoutMs must be between 1000 and ${GOOGLE_SIGNIN_MAX_TIMEOUT_MS}; the call itself has a 60 s deadline.`,
+              },
+            };
+          }
+        }
+
         // Reject a key the extension could not press before anyone is asked to approve it.
         if (name === "press_key" || name === "type_text") {
           const invalid = keyboardArgumentError(name, args);
@@ -505,6 +523,9 @@ function bridgeOptionsFor(
 ): TransportRequestOptions | undefined {
   let timeoutMs: number | undefined;
   if (name === "navigate") {
+    const requested = typeof args.timeoutMs === "number" ? args.timeoutMs : 30_000;
+    timeoutMs = requested + 5_000;
+  } else if (name === "google_signin") {
     const requested = typeof args.timeoutMs === "number" ? args.timeoutMs : 30_000;
     timeoutMs = requested + 5_000;
   } else if (name === "evaluate_js") {

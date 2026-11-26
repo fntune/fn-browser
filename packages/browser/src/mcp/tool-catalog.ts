@@ -280,6 +280,21 @@ export const TOOLS: readonly ToolSchema[] = [
     ),
   },
 
+  {
+    name: "google_signin",
+    description:
+      "Finish a Google sign-in in a tab that is on accounts.google.com (or about to be), with this Chrome profile's own account: the email list_browsers labels the profile with. Picks that account on the account chooser and presses Continue on the sign-in confirmation, then waits until Google sends the tab back to the site, and returns the final url and the steps taken. It never types a password or a code and never picks another account: it fails with google_signin_stopped when Google asks for a password or verification, when the account is not offered or not signed in, and on any other OAuth page (a consent screen asking for more access, an unverified-app warning, an error). timeoutMs defaults to 30000, at most 50000.",
+    permission: "write",
+    inputSchema: schemaObject(
+      {
+        sessionId: sessionIdArg,
+        tabId: tabIdArg,
+        timeoutMs: number,
+      },
+      ["tabId"],
+    ),
+  },
+
   // Scripting & monitoring
   {
     name: "evaluate_js",

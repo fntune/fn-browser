@@ -360,3 +360,45 @@ describe("press_key / type_text", () => {
     ]);
   });
 });
+
+describe("google_signin", () => {
+  function recordingBridge(): TransportBridge & {
+    calls: Array<{ method: string; params: Record<string, unknown>; timeoutMs?: number }>;
+  } {
+    const calls: Array<{ method: string; params: Record<string, unknown>; timeoutMs?: number }> = [];
+    return {
+      calls,
+      isConnected: true,
+      async sendToExtension(method, params, options): Promise<ToolResult> {
+        calls.push({ method, params, ...(options?.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}) });
+        return { ok: true, result: { ok: true } };
+      },
+    };
+  }
+
+  it("is a write tool on one tab that is never replayed", () => {
+    const tool = getToolByName("google_signin");
+    expect(tool?.permission).toBe("write");
+    expect(tool?.inputSchema.required).toEqual(["tabId"]);
+    expect(isReplaySafeTool("google_signin")).toBe(false);
+  });
+
+  it("forwards without a consent prompt, with its wait plus 5 s as the bridge budget", async () => {
+    const bridge = recordingBridge();
+    const server = createBrowserMcpServer({ bridge });
+    await server.callTool("google_signin", { tabId: 4 });
+    await server.callTool("google_signin", { tabId: 4, timeoutMs: 45_000 });
+    expect(bridge.calls).toEqual([
+      { method: "google_signin", params: { tabId: 4 }, timeoutMs: 35_000 },
+      { method: "google_signin", params: { tabId: 4, timeoutMs: 45_000 }, timeoutMs: 50_000 },
+    ]);
+  });
+
+  it.each([[500], [50_001], ["30000"]])("rejects timeoutMs %j before dispatch", async (timeoutMs) => {
+    const bridge = recordingBridge();
+    const server = createBrowserMcpServer({ bridge });
+    const r = await server.callTool("google_signin", { tabId: 4, timeoutMs });
+    expect(r).toMatchObject({ ok: false, error: { code: "invalid_argument" } });
+    expect(bridge.calls).toEqual([]);
+  });
+});
