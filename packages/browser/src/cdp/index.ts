@@ -19,6 +19,16 @@ export {
 export { evaluateJs, type EvaluateJsResult } from "./evaluate-js.js";
 export { fillForm, type FillFormResult } from "./fill-form.js";
 export {
+  googleSignin,
+  nextSigninStep,
+  GOOGLE_PAGE_PROBE,
+  type GooglePage,
+  type GoogleSigninArgs,
+  type GoogleSigninDeps,
+  type GoogleSigninResult,
+  type SigninStep,
+} from "./google-signin.js";
+export {
   pressKey,
   typeText,
   type PressKeyResult,
@@ -72,6 +82,7 @@ export {
   type EvaluateJsArgs,
   type FillFormArgs,
   type GlobalHitlMode,
+  type GoogleSigninStopReason,
   type HitlMode,
   type NavigateArgs,
   type ObserveArgs,

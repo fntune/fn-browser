@@ -155,7 +155,18 @@ export type BrowserError =
   | { code: "consent_denied"; message: string }
   | { code: "consent_timeout"; message: string }
   | { code: "cdp_error"; cdpCode: number; cdpMessage: string; message: string }
-  | { code: "detached"; tabId: TabId; reason: string; message: string };
+  | { code: "detached"; tabId: TabId; reason: string; message: string }
+  | { code: "google_signin_stopped"; reason: GoogleSigninStopReason; url: string; message: string };
+
+/** Why google_signin stopped short of the site. */
+export type GoogleSigninStopReason =
+  | "no_profile_account"
+  | "not_on_google"
+  | "password_required"
+  | "account_not_listed"
+  | "account_not_signed_in"
+  | "needs_person"
+  | "timeout";
 
 export function browserError<C extends BrowserError["code"]>(
   code: C,
