@@ -76,7 +76,7 @@ was built on someone's laptop). Check integrity next to the downloaded zip:
 
     shasum -c SHA256SUMS --ignore-missing
 
-Anyone with repo access can read the source that produced these binaries
+Anyone can read the source that produced these binaries
 (\`apps/native-host\`, \`apps/chrome-extension\`, \`packages/browser\`) or
 rebuild the bundle themselves with \`scripts/release/bundle-browser.sh\`.
 
