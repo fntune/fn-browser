@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "description": "Browser automation MCP for Claude: MV3 Chrome extension + Bun native-messaging host.",
+  "author": "fntune <hello@fntune.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fntune/fn-browser.git"
+  },
+  "homepage": "https://github.com/fntune/fn-browser",
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
     "build": "bun run --cwd packages/browser build && bun run --cwd apps/chrome-extension build && bun run --cwd apps/native-host build",
