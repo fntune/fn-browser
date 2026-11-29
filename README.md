@@ -1,106 +1,118 @@
 # fn-browser
 
-**An MCP server that lets Claude use your real Chrome, with your sign-ins and extensions.**
-Claude works on the sites you are already signed in to, in its own tab group, and asks you in the side panel before a risky step.
+**Browser agents start in an empty browser. fn-browser lets Claude use yours.**
+
+Playwright MCP and headless browsers launch a fresh profile, with no sign-ins and no extensions. fn-browser is an MCP server that drives the Chrome you already use, in its own tab group, and asks you in the side panel before a step Claude marks as risky.
+
+[Quick start](#quick-start) · [Security model](#security-model) · [Limits](#limits) · [Reference](docs/reference.md) · [Contributing](CONTRIBUTING.md)
+
+[![CI](https://github.com/fntune/fn-browser/actions/workflows/ci.yml/badge.svg)](https://github.com/fntune/fn-browser/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/fntune/fn-browser)](https://github.com/fntune/fn-browser/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 <p align="center">
   <img src="docs/hero.svg" alt="Diagram: Claude Code talks to the fn-browser host on 127.0.0.1:7722, which drives your Chrome tabs through the extension and asks you in the side panel before risky steps." width="860">
   <br>
-  <em>Diagram of the request flow, not a screenshot.</em>
+  <em>A diagram, not a screenshot. Follow one request from Claude Code to the local host, through the extension and into your tabs, with the side panel asking before a risky step.</em>
 </p>
 
-<!-- TODO(owner): add a real screenshot here: the side panel showing a consent prompt next to a Claude-driven tab group. -->
+<!-- TODO(owner): add a real screenshot under the diagram: the side panel showing a consent prompt next to a Claude-driven tab group. -->
 
-A small MV3 extension drives your tabs through `chrome.debugger`. A local Bun host exposes those controls as MCP tools on `127.0.0.1:7722`, and listens on loopback only.
+No cloud browser, no `--remote-debugging-port`, no second Chrome profile. A small MV3 extension drives your tabs through `chrome.debugger`, and a local Bun host serves them as MCP tools on `127.0.0.1:7722`.
 
-## Install
+## Quick start
 
-You need [Bun](https://bun.sh), Claude Code (or another MCP client) and a Chromium-family browser: Chrome 116 or later, Chromium, Brave, Edge, or Arc on macOS. The installer supports **macOS and Linux**.
+You need [Bun](https://bun.sh), Claude Code (or another MCP client that speaks HTTP), and Chrome 116 or later, Chromium, Brave or Edge. Arc works on macOS. The installer runs on **macOS and Linux**.
 
 ```bash
 git clone https://github.com/fntune/fn-browser   # get the source
 cd fn-browser
 bun install                                      # install dependencies
-bun run build                                    # build the browser package, then the extension, then the native host
+bun run build                                    # build the library, the extension and the native host
+bash apps/native-host/install/install.sh         # register the host with your browsers and print your MCP command
 ```
 
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `apps/chrome-extension/dist`. The extension ID is pinned, so it is the same on every machine.
-2. Install the native host. It registers itself with every Chromium-family browser it finds and writes a private token to `~/.fn-browser/env`:
+The installer writes a private token to `~/.fn-browser/env` and prints a `claude mcp add` line with that token filled in. Then:
 
-   ```bash
-   bash apps/native-host/install/install.sh      # prints a claude mcp add command with your token
-   ```
-
-3. Run the `claude mcp add ...` command the installer printed. It looks like this:
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick `apps/chrome-extension/dist`. The extension ID is pinned in its manifest, so the installer already knows it.
+2. Run the line the installer printed. It looks like this:
 
    ```bash
    claude mcp add --transport http --scope user fn-browser http://127.0.0.1:7722/mcp/browser \
-     --header "Authorization: Bearer <token-from-installer>"   # use the token the installer printed
+     --header "Authorization: Bearer <token-from-installer>"   # paste the printed line, not this one
    ```
 
-4. Restart Chrome, or toggle the extension off and on, and open the fn-browser side panel from the toolbar. It should show the native host as connected. You can also check from a terminal:
+3. Restart Chrome, or toggle the extension off and on, and open the fn-browser side panel from the toolbar.
 
-   ```bash
-   curl -s http://127.0.0.1:7722/health          # look for "extension_connected":true
-   ```
+**Verify:**
 
-Prefer a prebuilt bundle? See [Install from a release](docs/reference.md#install-from-a-release).
+```bash
+curl -s http://127.0.0.1:7722/health   # "extension_connected":true means Chrome and the host are talking
+```
 
-## Your first task
+Now open Claude Code and try these, one at a time:
 
-Open Claude Code and ask:
+```text
+Open news.ycombinator.com in fn-browser and list the top five headlines.   # a new tab group appears in your Chrome
+Open my GitHub notifications in fn-browser and summarise them.             # works because you are already signed in
+Comment "thanks" on the issue behind my newest GitHub notification.        # the final click should prompt; deny it to stop
+```
 
-> Open news.ycombinator.com in fn-browser and list the top five headlines.
+When Claude clicks something that sends, submits or pays, it marks the click destructive and the side panel asks you to allow or deny it.
 
-Claude calls `start`, gets its own tab group in your Chrome, then navigates and reads the page. Watch the tab group appear. Then try something that needs your sign-in, such as "open my GitHub notifications and summarise them". When Claude wants to click a button that sends, submits or pays, the side panel asks you first.
+Prefer a prebuilt bundle? See [Install from a release](docs/reference.md#install-from-a-release) (macOS on Apple silicon).
 
-## How it compares
+## Why not a fresh browser
 
-Most browser agents start a fresh, empty browser. That is safe, but it means no sign-ins, no extensions and more bot checks. fn-browser takes the other side of that trade and adds consent prompts so you stay in control.
+A fresh browser is safe and repeatable, but it looks new to every site: you sign in again, lose your extensions and meet more checks. fn-browser takes the other side of that trade, and adds consent prompts so you stay in charge.
 
-| | fn-browser | Playwright MCP (default) | Fresh headless browser | browser-use-style agents |
-|---|---|---|---|---|
-| Your sign-ins | **Yes**, your everyday Chrome profile | Its own separate profile; your browser only through its extension mode | No, starts empty unless you load saved cookies | Usually a browser it launches; can be pointed at a profile |
-| Your extensions | **Yes**, the ones you already have | Not in its own profile | Usually none | Usually none |
-| Asks before risky steps | **Yes**, in the side panel, for steps flagged as destructive | Not built in; your MCP client's tool permissions apply | No | Not built in |
-| Who drives | Claude, through MCP tools | Any MCP client | Your script | The library's own LLM loop |
-| Where it runs | Your machine, host on loopback only | Your machine | Your machine or a cloud service | Your machine or a cloud service |
+| | fn-browser | Playwright MCP (default) | Fresh headless browser |
+|---|---|---|---|
+| Your sign-ins | **Yes**, your everyday Chrome profile | Its own profile; your browser only through its extension mode | No, unless you load saved cookies |
+| Your extensions | **Yes** | Not in its own profile | Usually none |
+| Asks before risky steps | **Yes**, in the side panel | Your MCP client's tool permissions | No |
+| Where it runs | Your machine, host on loopback | Your machine | Your machine or a cloud service |
 
-Use a fresh browser when you want a clean, repeatable run, such as tests. Use fn-browser when the task needs your accounts.
+Use a fresh browser for clean, repeatable runs such as tests. Use fn-browser when the task needs your accounts.
 
-## Why fn-browser
+## What you get
 
-- **Your profile, your sessions.** Claude acts in your existing Chrome profile, so sites you are signed in to work as they do for you.
-- **You approve what matters.** Clicks, keystrokes, form fills and script runs flagged as destructive prompt in the side panel, and so do taking over one of your own tabs and listing tabs outside the session. Allow once, allow a site, or turn on full access when you trust the task.
-- **Kept to its own tabs.** Each session gets its own Chrome tab group, so you can watch what Claude is doing and keep working next to it.
-- **Quiet on the wire.** The CDP layer never calls `Runtime.enable`, `Console.enable`, `Debugger.enable` or `Page.evaluateOnNewDocument`, and CI enforces it.
-- **Local only.** The MCP server binds to loopback and requires a bearer token that the installer generates.
+- **A prompt before the steps that matter.** Clicks, key presses, form fills and scripts that Claude marks as destructive wait for you in the side panel. So do taking over one of your own tabs and listing tabs outside the session. Allow once, always allow a site, or turn on full access when you trust the task.
+- **Its own tab group.** Each session gets a Chrome tab group, so you can watch Claude work and keep using the rest of your browser.
+- **Google sign-in without passwords.** `google_signin` picks the profile's own account on Google's chooser and presses Continue. It stops at a password, a verification step or a page asking for more access.
+- **Several profiles at once.** The optional `fn-browserd` daemon keeps every profile connected. See [Multiple Chrome profiles](docs/reference.md#multiple-chrome-profiles).
+- **A record of each run.** Run logs and screenshots land in `~/.fn-browser/`.
 
-## What Claude can do
-
-- **Sessions and tabs:** `start`, `end`, `info`, `list_sessions`, `list_tabs`, `create_tab`, `adopt_tab`, plus `list_browsers` for multi-profile setups.
-- **Reading pages:** `navigate`, `read_page`, `get_page_text`, `screenshot`, `find`, `observe`, `read_console`, `read_network`.
-- **Acting on pages:** `click`, `fill_form`, `press_key`, `type_text`, `upload_file`, `evaluate_js`.
-- **Google sign-in:** `google_signin` finishes a Google sign-in with the profile's own account. It picks that account on the chooser and presses Continue, and stops at a password, a verification step or any page asking for more than sign-in.
-- **Consent:** `require_consent` lets a workflow ask you before a step of its own choosing.
-- **Several Chrome profiles at once** through the optional `fn-browserd` daemon. See [Multiple Chrome profiles](docs/reference.md#multiple-chrome-profiles).
-- **Run logs and screenshots** written to `~/.fn-browser/` for every run.
+The full tool list is in [docs/reference.md](docs/reference.md#mcp-tools).
 
 ## Security model
 
 fn-browser drives a browser that holds your real accounts, so read this before you turn on full access.
 
+- **Prompts depend on the flag.** A click, key press, form fill or script prompts only when the agent marks it destructive. fn-browser cannot tell on its own that a click sends money. Keep sites you never want an agent near in a Chrome profile without the extension.
+- **Allow lists skip prompts.** "Always allow on &lt;host&gt;" skips prompts on that site. **Full access** approves every prompt in every session.
 - **Bearer token on MCP routes.** `127.0.0.1:7722/mcp/*` requires the token in `~/.fn-browser/env` (chmod 600). That keeps out web pages and other OS users, but any process running as you can read the file.
 - **Side-panel routes are open locally.** `/global-policy`, `/sessions` and `/consents` take no token, so any local process can change the consent policy or approve most prompts through them.
-- **Consent by default.** Tool calls flagged destructive prompt in the side panel unless you allow an origin ("Always allow on &lt;host&gt;") or turn on **Full access**, which approves every prompt in every session. To keep a site away from agents entirely, use it in a Chrome profile without the extension.
-- **Stealth checks in CI.** `packages/browser/scripts/check-stealth.sh` fails the build if the CDP layer starts using the domains listed above.
-- **Where things are written.** Run logs go to `~/.fn-browser/runs/`, screenshots to `~/.fn-browser/screenshots/` and host crashes to `~/.fn-browser/host-crashes.log`.
+- **Loopback only.** The host that Chrome starts binds to `127.0.0.1`. The optional daemon also defaults to loopback, and refuses any other address unless you set an extension token.
+- **Quiet on the wire.** The CDP layer refuses to send `Runtime.enable`, `Console.enable`, `Debugger.enable` and `Page.evaluateOnNewDocument`, calls that bot detectors look for. A unit test in CI checks that refusal.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
+## Limits
+
+- **Status:** version 0.4.0, before 1.0. Tool names and arguments can still change.
+- **Platforms:** the installer supports macOS and Linux, not Windows. The prebuilt release is macOS on Apple silicon only and can lag behind `main`, so on Linux you build from source.
+- **Browsers:** Chromium-family only, Chrome 116 or later. No Firefox or Safari.
+- **Install:** the extension is not in the Chrome Web Store, so you load it unpacked with Developer mode on.
+- **One profile by default.** Chrome starts the host for one profile at a time. More than one needs `fn-browserd`, and its login-item installer is macOS only.
+
+## Privacy
+
+fn-browser has no account and no server of its own. Apart from the pages Claude opens in your browser, it sends nothing off your machine. What Claude reads, including page text and screenshots, goes to the MCP client you connect and the model behind it.
+
 ## More
 
-- [Reference](docs/reference.md): install from a release, multiple Chrome profiles, how the repo fits together.
+- [Reference](docs/reference.md): MCP tools, install from a release, multiple profiles, how the repo fits together.
 - [Contributing](CONTRIBUTING.md): dev setup, `bun run ci`, pull requests and releases.
 
 ## License
