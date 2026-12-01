@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in fn-browser does not work as described.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not include your bearer token, the contents of `~/.fn-browser/env`, cookies or anything from a signed-in page you would not want public.
+        Found a security problem? Do not file it here. See SECURITY.md for private reporting.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The prompt or MCP tool calls that trigger it, if you have them.
+      placeholder: |
+        1. Ask Claude to ...
+        2. Claude calls `click` with ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: fn-browser version
+      description: The `host_version` from `curl -s http://127.0.0.1:7722/health`, or the release tag or commit you built from.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - Built from source
+        - Release zip
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and version
+      placeholder: Chrome 131, Brave 1.73, Edge, Arc ...
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15 arm64, Ubuntu 24.04 ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Host mode
+      options:
+        - Native messaging (default, Chrome starts the host)
+        - fn-browserd daemon
+        - Not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant lines from `~/.fn-browser/host-crashes.log`, the run log in `~/.fn-browser/runs/`, or the extension's service worker console. Remove tokens and personal data first.
+      render: text

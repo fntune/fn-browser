@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new tool, option or change to fn-browser.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The task you want Claude to do in the browser, and where fn-browser gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like
+      description: The tool, argument or behaviour you have in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: consent
+    attributes:
+      label: Consent and safety
+      description: Should this step ask you in the side panel first? Could it act on your accounts without you seeing it?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have tried
