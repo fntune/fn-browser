@@ -24,7 +24,7 @@ Only the latest release and `main` get security fixes.
 - **Host exposure beyond loopback.** The default host listening on anything other than `127.0.0.1`, the MCP routes (`/mcp/*`) answering without the bearer token, a web page reaching the host's routes from the browser, or `fn-browserd` accepting an extension WebSocket from the wrong origin or without its token on a non-loopback bind.
 - **Extension permissions.** The extension being used by a web page or another extension to drive tabs, read pages or reach the native host, or gaining access beyond what its manifest needs for the session it is serving.
 - **Token handling.** The bearer token leaking into logs, run files, screenshots, error messages or anywhere outside `~/.fn-browser/env`.
-- **Stealth guard bypass.** Code that calls `Runtime.enable`, `Console.enable`, `Debugger.enable` or `Page.evaluateOnNewDocument` without `packages/browser/scripts/check-stealth.sh` failing.
+- **Stealth guard bypass.** Code that calls `Runtime.enable`, `Console.enable`, `Debugger.enable` or `Page.evaluateOnNewDocument` without the guard in `packages/browser/src/cdp/send.ts` refusing it.
 
 ## Out of scope
 
