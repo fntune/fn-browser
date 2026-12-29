@@ -89,4 +89,4 @@ jobs:
           path: |
             release/*.zip
             release/SHA256SUMS
-          retention-days: 14
+          retention-days: 3
