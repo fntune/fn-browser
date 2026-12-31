@@ -2,7 +2,7 @@
 
 Browser automation primitives and MCP server for Chrome via `chrome.debugger`.
 
-Architecture: a MV3 Chrome extension owns the CDP session (through `chrome.debugger`). A Bun native-messaging host exposes browser primitives as MCP tools over HTTP on `localhost:7722`. It runs in the user's normal Chrome profile(s) — no launch flags, no dedicated profile.
+This is the shared library behind fn-browser. An MV3 Chrome extension owns the CDP session through `chrome.debugger`, and a Bun native-messaging host serves the browser primitives as MCP tools over HTTP on `127.0.0.1:7722`. It runs in your normal Chrome profiles, with no launch flags and no dedicated profile. For install and first use, start with the [root README](../../README.md).
 
 ## Subpath exports
 
@@ -16,16 +16,16 @@ The MCP server accepts extra tools via `createBrowserMcpServer({ plugins })`.
 
 ## Apps
 
-- `apps/chrome-extension/` — MV3 extension that owns CDP and side panel UI
-- `apps/native-host/` — Bun process Chrome spawns via native messaging; hosts the MCP HTTP server
+- [`apps/chrome-extension/`](../../apps/chrome-extension): the MV3 extension that owns CDP and the side panel
+- [`apps/native-host/`](../../apps/native-host): the Bun process Chrome starts over native messaging, which hosts the MCP HTTP server
 
 ## Stealth hygiene
 
-This library **never** calls the CDP domains that leak side channels detectable by tier-1 bot vendors:
+`send()` in [src/cdp/send.ts](src/cdp/send.ts) **refuses** the CDP calls that leave side channels bot detectors look for:
 
 - `Runtime.enable`
 - `Console.enable`
 - `Page.evaluateOnNewDocument`
 - `Debugger.enable`
 
-The primitives used (`DOM.setFileInputFiles`, `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Page.captureScreenshot`, `Accessibility.getFullAXTree`, etc.) do not require any of the above. A CI grep guards against regressions.
+The primitives used (`DOM.setFileInputFiles`, `Input.dispatchMouseEvent`, `Input.dispatchKeyEvent`, `Page.captureScreenshot`, `Accessibility.getFullAXTree`, etc.) do not need any of them. [src/__tests__/send.stealth.test.ts](src/__tests__/send.stealth.test.ts) checks the refusal in CI.

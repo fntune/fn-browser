@@ -1,48 +1,45 @@
 # @fn-browser/chrome-extension
 
-MV3 Chrome extension that owns `chrome.debugger` for the fn-browser stack. Bridges all CDP operations to the native host (`apps/native-host`) over native messaging, which in turn exposes them as MCP tools on `http://localhost:7722/mcp/browser` for Claude.
+The MV3 extension half of fn-browser. It owns `chrome.debugger`, drives the tabs in each session's tab group, and shows the side panel where you answer consent prompts. It talks to the native host (`apps/native-host`) over native messaging, and the host serves the MCP tools on `http://127.0.0.1:7722/mcp/browser`.
+
+For install and first use, start with the [root README](../../README.md).
 
 ## Build
 
 ```bash
-bun run build
+bun run build   # from this folder; writes dist/
+bun run dev     # rebuild on change, then reload the extension in chrome://extensions
+bun run test    # extension tests (not part of the root bun run ci)
 ```
 
-Produces `dist/` with:
-
-- `manifest.json` (copied)
-- `sidepanel.html` (copied)
-- `background/index.js` (service worker)
-- `content/stop-overlay.js` (injectable content script)
-- `sidepanel/index.js` (side panel UI)
+`dist/` holds `manifest.json`, `sidepanel.html`, `globals.css`, `background/index.js` (service worker), `sidepanel/index.js` (side panel) and `content/stop-overlay.js` (the overlay shown on a tab under automation).
 
 ## Load into Chrome
 
-1. `chrome://extensions`
-2. Enable **Developer mode** (top-right toggle)
-3. **Load unpacked** → select `apps/chrome-extension/dist`
-4. Copy the assigned extension ID
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and pick `apps/chrome-extension/dist`.
 
-The ID is stable as long as the unpacked folder path is stable (Chrome derives it from the folder's hash). Rebuilding doesn't change it.
+The manifest pins a public `key`, so Chrome gives the extension the same ID, `kddgkpcbmpmafljodkcmdjccocmkbdon`, on every machine and from any folder. The native host installer allows that ID by default. If you remove the `key` or load a modified build with a different ID, pass the new ID to `apps/native-host/install/install.sh`.
 
-## Permissions rationale (for future Web Store listing)
+## Permissions and why
 
 | Permission | Why |
 |---|---|
-| `debugger` | CDP access via `chrome.debugger.attach` + `sendCommand`. Required for `DOM.setFileInputFiles`, `Input.dispatchMouseEvent`, a11y tree, etc. |
-| `sidePanel` | Side panel UI for run state and consent dialogs |
-| `nativeMessaging` | Bridge to `com.fn.browser` native host (Bun daemon that hosts MCP) |
-| `storage` | Per-origin memos, three-mode HITL preferences |
-| `activeTab` / `tabs` | Tab context for routing CDP commands by tab ID |
-| `tabGroups` | Session → tab group isolation (multi-tenant concurrency) |
-| `scripting` | Inject the stop-overlay content script when a tab is under active automation |
-| `host_permissions: <all_urls>` | `chrome.debugger` needs broad scope since we drive any tab the user points us at |
+| `debugger` | CDP through `chrome.debugger.attach` and `sendCommand`: clicks and keys, file inputs, the accessibility tree, screenshots |
+| `sidePanel` | The side panel for run state and consent prompts |
+| `nativeMessaging` | The connection to the `com.fn.browser` native host |
+| `storage` | Consent preferences, sites you chose to always allow, and this profile's random id |
+| `activeTab`, `tabs` | Tab context for routing CDP commands by tab id |
+| `tabGroups` | One tab group per session, so sessions stay apart |
+| `scripting` | Injecting the stop overlay into a tab under automation |
+| `identity`, `identity.email` | Reading this profile's signed-in email with `chrome.identity.getProfileUserInfo`, to label the profile in `list_browsers` and to let `google_signin` pick that account |
+| `host_permissions: <all_urls>` | `chrome.debugger` needs broad scope to drive any tab you point it at |
 
-The extension does **not** use `webRequest` (observe-only in MV3 anyway), proxy, or any identity-related scopes.
+The identity permissions read the profile's email address only. The extension requests no OAuth tokens, declares no `oauth2` client and never calls `chrome.identity.getAuthToken`. A profile with no signed-in account is labelled by its random id instead. It does not use `webRequest` or `proxy`.
 
 ## Stealth hygiene
 
-- Stop overlay mounts inside a **closed Shadow DOM** with a randomized host ID. Page JS cannot read the overlay — no MutationObserver-based extension fingerprinting.
-- `web_accessible_resources.use_dynamic_url: true` — resource URLs rotate per session, so `fetch('chrome-extension://<id>/...')` probing is useless.
-- All injected DOM is removed on `chrome.debugger.onDetach`. No forensic artifacts remain after a run.
-- Never calls `Runtime.enable`, `Console.enable`, `Debugger.enable`, `Page.evaluateOnNewDocument`. CI grep in `@fn-browser/browser` guards against regressions.
+- The stop overlay mounts in a **closed shadow root** with a randomized host id, so page scripts cannot read it.
+- `web_accessible_resources` uses `use_dynamic_url: true`, so the overlay's URL changes per session and probing `chrome-extension://<id>/...` finds nothing stable.
+- The overlay is removed when fn-browser detaches from the tab.
+- The CDP wrapper in `@fn-browser/browser` refuses the domain-enable calls that bot detectors look for. See [packages/browser/README.md](../../packages/browser/README.md#stealth-hygiene) for the list.

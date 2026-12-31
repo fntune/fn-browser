@@ -13,7 +13,7 @@ bun install                                      # install workspace dependencie
 bun run build                                    # build packages/browser, then the extension, then the native host
 ```
 
-To load your build into Chrome and connect Claude, follow [Install](README.md#install) in the README.
+To load your build into Chrome and connect Claude, follow [Quick start](README.md#quick-start) in the README.
 
 ### Repo layout
 
@@ -58,7 +58,7 @@ bun run ci                      # must pass
 
 If you touched `apps/chrome-extension`, also run its tests with `bun run --cwd apps/chrome-extension test`.
 
-The stealth check (`packages/browser/scripts/check-stealth.sh`) fails the build if the CDP layer calls `Runtime.enable`, `Console.enable`, `Debugger.enable` or `Page.evaluateOnNewDocument`. Do not work around it. If you think a change needs one of these, open an issue first.
+The CDP wrapper (`packages/browser/src/cdp/send.ts`) refuses to send `Runtime.enable`, `Console.enable`, `Debugger.enable` and `Page.evaluateOnNewDocument`, and `packages/browser/src/__tests__/send.stealth.test.ts` checks that refusal in CI. Do not work around it. If you think a change needs one of these, open an issue first.
 
 ## Pull requests
 

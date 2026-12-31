@@ -1,67 +1,58 @@
 # @fn-browser/native-host
 
-Bun native-messaging host that Chrome spawns when the fn-browser extension calls `chrome.runtime.connectNative("com.fn.browser")`. Hosts an HTTP MCP server on `127.0.0.1:7722` so Claude can reach browser primitives while the extension owns CDP.
+The Bun half of fn-browser. Chrome starts this host when the extension calls `chrome.runtime.connectNative("com.fn.browser")`. The host serves the MCP tools over HTTP on `127.0.0.1:7722` and passes each call to the extension, which owns CDP.
 
-Runs until the extension disconnects (user closes Chrome or disables the extension), then exits cleanly. Chrome respawns on next connect.
+The host runs until the extension disconnects (you close Chrome or turn the extension off), then exits. Chrome starts it again on the next connect.
+
+For install and first use, start with the [root README](../../README.md).
 
 ## Build
 
 ```bash
-bun run build
+bun run build        # from this folder; writes bin/host and bin/fn-browserd
+bun run dev          # run the host with watch
+bun run dev:daemon   # run the fn-browserd daemon with watch
 ```
 
-Produces `bin/host` — the binary Chrome's native-messaging manifest points at.
+`bin/host` is the binary Chrome's native-messaging manifest points at. `bin/fn-browserd` is the optional daemon for driving several Chrome profiles at once; see [Multiple Chrome profiles](../../docs/reference.md#multiple-chrome-profiles).
 
 ## Install the native-messaging manifest
 
-After loading the extension unpacked into Chrome (see `apps/chrome-extension/README.md`), copy its ID and run:
-
 ```bash
-bun run install-host -- <extension_id>
+bash install/install.sh   # or: bun run install-host
 ```
 
-Writes `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.fn.browser.json` with the correct binary path and `allowed_origins`.
+The installer runs on macOS and Linux. It writes `com.fn.browser.json` into the `NativeMessagingHosts` folder of every Chromium-family browser it finds: Chrome, Chromium, Brave and Edge, plus Arc on macOS. It also creates `~/.fn-browser/env` with an MCP bearer token on first run, sets it to chmod 600, and prints the `claude mcp add` command with the token filled in.
 
-## Smoke test checklist
+The extension ID is pinned in the extension's manifest, so you do not need to pass one. Pass an ID only for a modified build that Chrome gives a different ID: `bash install/install.sh <extension_id>`.
 
-1. Build both workspaces:
+## Smoke test
+
+1. Build all three workspaces from the repo root with `bun run build`.
+2. Load `apps/chrome-extension/dist` unpacked in `chrome://extensions` with **Developer mode** on.
+3. Run the installer above, then the `claude mcp add` command it printed. The MCP endpoint requires the bearer token (`FN_BROWSER_AUTH_SCOPE=mcp`), so a registration without it gets 401.
+4. Restart Chrome and open the fn-browser side panel from the toolbar. It should show the host as connected.
+5. Check the host from a terminal:
+
    ```bash
-   bun run --cwd packages/browser build
-   bun run --cwd apps/chrome-extension build
-   bun run --cwd apps/native-host build
+   curl -s http://127.0.0.1:7722/health   # {"ok":true,"extension_connected":true,...}
    ```
-2. In Chrome, go to `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, pick `apps/chrome-extension/dist`. Copy the assigned extension ID.
-3. Install the native-messaging manifest. This also generates an MCP bearer
-   token in `~/.fn-browser/env` and prints the exact `claude mcp add` command
-   to run (with the token):
-   ```bash
-   bun run --cwd apps/native-host install-host -- <extension_id>
-   ```
-4. Register the MCP server with the token the installer printed. The MCP
-   endpoint requires the bearer token (`FN_BROWSER_AUTH_SCOPE=mcp`), so a
-   token-less registration returns 401:
-   ```bash
-   claude mcp add --transport http --scope user fn-browser http://localhost:7722/mcp/browser \
-     --header "Authorization: Bearer <token-from-installer>"
-   ```
-5. Open a new Chrome window. Click the fn-browser toolbar action — the side panel should say `Native host: connected`.
-6. In any terminal, `curl http://localhost:7722/health` should return `{"ok":true,"extension_connected":true,...}`.
-7. Open the test fixture at `apps/native-host/fixtures/upload-test.html` in a tab. Note the tab ID via `chrome.tabs.query` in the side panel's inspector.
-8. From Claude Code, call `mcp__fn-browser__upload_file` with `{tabId: <id>, selector: "input[type=file]", path: "/path/to/sample.pdf"}`. The fixture page should display the uploaded filename.
+
+6. Open `apps/native-host/fixtures/upload-test.html` in a tab yourself, since `navigate` and `create_tab` accept only http, https and about URLs. Ask Claude to adopt that tab (the side panel asks you first), then call `upload_file` with its `tabId`, `selector: "input[type=file]"` and a local file path. The page shows the uploaded file name.
 
 ## Protocol
 
-The native host speaks the Chrome native-messaging binary protocol on stdin/stdout:
+The host speaks Chrome's native-messaging protocol on stdin and stdout:
 
-- 4-byte little-endian length prefix
-- UTF-8 JSON payload
-- 1 MB cap per host→Chrome message (we chunk at the application layer)
+- a 4-byte little-endian length prefix
+- a UTF-8 JSON payload
+- at most 1 MB per message from the host to Chrome, so long payloads are split at the application layer
 
-On top of that we run a typed request/response protocol ([src/protocol.ts](src/protocol.ts)) matched to the extension's mirror in `apps/chrome-extension/src/shared/protocol.ts`.
+On top of that runs a typed request and response protocol, [src/protocol.ts](src/protocol.ts), mirrored in the extension at `apps/chrome-extension/src/shared/protocol.ts`.
 
 ## Ports
 
-- `127.0.0.1:7722` — MCP HTTP server (Claude ↔ host)
-- stdio — native messaging (Chrome ↔ host)
+- `127.0.0.1:7722`: the MCP HTTP server (Claude to host)
+- stdio: native messaging (Chrome to host)
 
-Never binds to `0.0.0.0`. Localhost-only by design.
+The host that Chrome starts always binds to `127.0.0.1`. `fn-browserd` defaults to `127.0.0.1:7722` too, takes `FN_BROWSER_BIND` and `FN_BROWSER_PORT` to change that, and refuses a non-loopback bind unless `FN_BROWSER_EXTENSION_TOKEN` is set.
