@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fails if any of the forbidden CDP domain-enable calls appear in the
-# fn-browser source tree. See packages/browser/README.md for the rationale
+# fn-browser TypeScript source. Comment lines are skipped, so code may explain
+# why it avoids these calls; docs (*.md) are not scanned. See packages/browser/README.md for the rationale
 # (detector-leaking CDP side channels: Runtime.enable, Console.enable,
 # Debugger.enable, Page.evaluateOnNewDocument).
 #
@@ -10,7 +11,7 @@
 
 set -euo pipefail
 
-cd "$(dirname "$0")/../.."
+cd "$(dirname "$0")/../../.."
 
 FORBIDDEN=(
   "Runtime\\.enable"
@@ -22,16 +23,18 @@ FORBIDDEN=(
 ALLOWED_FILES=(
   "packages/browser/src/cdp/send.ts"
   "packages/browser/src/__tests__/send.stealth.test.ts"
-  "packages/browser/scripts/check-stealth.sh"
-  "packages/browser/README.md"
 )
 
 FAIL=0
 
 for pattern in "${FORBIDDEN[@]}"; do
   echo "scanning for: $pattern"
-  matches=$(grep -RIn --include="*.ts" --include="*.tsx" --include="*.md" \
-    "$pattern" packages/browser apps/chrome-extension apps/native-host 2>/dev/null || true)
+  # file:line:text for every hit, minus lines that are only a comment
+  # (//, /*, or a * continuation line).
+  matches=$(grep -RIn --include="*.ts" --include="*.tsx" \
+    --exclude-dir=node_modules --exclude-dir=dist \
+    "$pattern" packages/browser apps/chrome-extension apps/native-host 2>/dev/null \
+    | grep -Ev '^[^:]+:[0-9]+:[[:space:]]*(//|/\*|\*)' || true)
 
   if [[ -z "$matches" ]]; then
     continue
